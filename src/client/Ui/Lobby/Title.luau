@@ -4,17 +4,12 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
 local Type = require(ReplicatedStorage.Shared.Config.Typography)
 local Cartoon = require(script.Parent.Parent.Cartoon)
+local SettingsPanel = require(script.Parent.Parent.SettingsPanel)
 local Root = require(script.Parent.Parent.Root)
 local Zones = require(script.Parent.Parent.Zones)
 local C = Cartoon.color
 
 local Title = {}
-
-local PORTRAITS = {
-	{ who = "doyun", name = "도윤" },
-	{ who = "seoa", name = "서아" },
-	{ who = "bami", name = "밤이" },
-}
 
 function Title.build(parent: Instance): Frame
 	local screen = Instance.new("Frame")
@@ -29,9 +24,9 @@ function Title.build(parent: Instance): Frame
 	content.BackgroundTransparency = 1
 	content.AnchorPoint = Vector2.new(0.5, 0.5)
 	content.Position = UDim2.fromScale(0.5, 0.5)
-	content.Size = UDim2.fromOffset(640, 444)
+	content.Size = UDim2.fromOffset(640, 324)
 	content.Parent = screen
-	Zones.fitBox(content, 640, 444, 32, 32, false)
+	Zones.fitBox(content, 640, 324, 32, 32, false)
 
 	local badge = Cartoon.pill(content, "기후 재난 생존 프로젝트", C.header, 14, 14)
 	badge.AnchorPoint = Vector2.new(0.5, 0)
@@ -52,22 +47,10 @@ function Title.build(parent: Instance): Frame
 	sub.Position = UDim2.new(0.5, 0, 0, 152)
 	sub.Size = UDim2.fromOffset(560, 30)
 
-	for i, p in PORTRAITS do
-		local x = (i - 2) * 116
-		local f = Cartoon.face(content, p.who, 88)
-		f.AnchorPoint = Vector2.new(0.5, 0)
-		f.Position = UDim2.new(0.5, x, 0, 200)
-		local cap = Cartoon.text(content, p.name, 14, C.paperDim)
-		cap.FontFace = Type.body
-		cap.AnchorPoint = Vector2.new(0.5, 0)
-		cap.Position = UDim2.new(0.5, x, 0, 294)
-		cap.Size = UDim2.fromOffset(88, 20)
-	end
-
 	local note = Cartoon.text(content, "", 16, C.sun)
 	note.FontFace = Type.body
 	note.AnchorPoint = Vector2.new(0.5, 0)
-	note.Position = UDim2.new(0.5, 0, 0, 412)
+	note.Position = UDim2.new(0.5, 0, 0, 292)
 	note.Size = UDim2.fromOffset(580, 26)
 
 	local function join(mode: string)
@@ -80,7 +63,7 @@ function Title.build(parent: Instance): Frame
 		"싱글 플레이",
 		C.green,
 		UDim2.fromOffset(268, 60),
-		UDim2.new(0.5, -278, 0, 338),
+		UDim2.new(0.5, -278, 0, 218),
 		function()
 			join("Single")
 		end
@@ -92,12 +75,23 @@ function Title.build(parent: Instance): Frame
 		"멀티 플레이  2~4인",
 		C.water,
 		UDim2.fromOffset(268, 60),
-		UDim2.new(0.5, 10, 0, 338),
+		UDim2.new(0.5, 10, 0, 218),
 		function()
 			join("Multi")
 		end
 	)
 	multi.TextSize = 24
+
+	local setup = Cartoon.button(
+		screen,
+		"설정",
+		C.header,
+		UDim2.fromOffset(84, 44),
+		UDim2.new(1, -16, 1, -16),
+		SettingsPanel.toggle
+	)
+	setup.AnchorPoint = Vector2.new(1, 1)
+	setup.TextSize = 17
 
 	-- 서버가 거절 사유를 LobbyNote 속성으로 알려 준다("문장|시각").
 	Root.me():GetAttributeChangedSignal("LobbyNote"):Connect(function()

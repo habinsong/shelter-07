@@ -1,369 +1,310 @@
 --!strict
--- 옷장: 탭 4개(외형, 머리, 옷, 특기). 탭별 내용 높이에 맞춰 패널 높이를 조절해 빈 공간을 없앤다.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Input = game:GetService("UserInputService")
 local Look = require(ReplicatedStorage.Shared.Config.Look)
-local FaceDraw = require(ReplicatedStorage.Shared.Util.FaceDraw)
+local Wear = require(ReplicatedStorage.Shared.Util.Wear)
 local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
-local Type = require(ReplicatedStorage.Shared.Config.Typography)
 local Cartoon = require(script.Parent.Parent.Cartoon)
 local Root = require(script.Parent.Parent.Root)
 local Zones = require(script.Parent.Parent.Zones)
-local C = Cartoon.color
-
+local Fitting = require(script.Parent.Fitting)
 local Wardrobe = {}
-
-local WIDTH = 372
-local CONTENT_Y = 286
-local SPECS = {
+local hex = Color3.fromHex
+local steel, recess, trim = hex("39444B"), hex("253137"), hex("7B8791")
+local white, lime, ink = hex("E6EEF2"), hex("B8D432"), hex("182125")
+local offset = UDim2.fromOffset
+local W = 416
+local tabs = { "외형", "머리", "상의", "하의", "특기" }
+local fields = { "LookFace", "LookHair", "LookTop", "LookBottom", "Specialty" }
+local dyes = { "LookSkin", "LookHairColor", "LookShirt", "LookPants" }
+local colors = { Look.skins, Look.hairColors, Look.shirts, Look.pants }
+local sections = { "Head", "Head", "Chest", "Hip" }
+local specialties = {
 	{ key = "Fix", name = "정비", note = "환기 필터와 수동 발전 +15%, 펌프 +10%" },
 	{ key = "Cook", name = "요리", note = "요리와 함께 먹기 회복 +15%" },
 	{ key = "Comms", name = "통신", note = "라디오 판정 구간 1.5배, 성공 시 전원 평온 +8" },
 	{ key = "Care", name = "돌봄", note = "차 회복 +15%, 동료 일으키기 속도와 회복 증가" },
 }
-local TABS = { "외형", "머리", "옷", "특기" }
-local ALL_FIELDS = {
-	"LookSkin",
-	"LookShirt",
-	"LookPants",
-	"LookFace",
-	"LookHair",
-	"LookHairColor",
-	"LookTop",
-	"LookBottom",
-	"Specialty",
-}
-
-local function send(field: string, index: number)
-	Remotes.get("LobbyAction"):FireServer("look", { field = field, index = index })
+local function panel(parent: Instance, x: number, y: number, w: number, h: number, c: Color3): Frame
+	return Cartoon.box(parent, offset(w, h), offset(x, y), c, 0, 0)
 end
-
-local function caption(parent: Instance, text: string, y: number)
-	local t = Cartoon.text(parent, text, 15, C.ink)
-	t.TextXAlignment = Enum.TextXAlignment.Left
-	t.Position = UDim2.fromOffset(16, y)
-	t.Size = UDim2.fromOffset(220, 20)
+local function label(parent: GuiObject, str: string, size: number): TextLabel
+	local t = Cartoon.text(parent, str, size, white)
+	t.Size = UDim2.fromScale(1, 1)
+	return t
 end
-
-local function part(parent: Instance, x: number, y: number, w: number, h: number, color: Color3, radius: number): Frame
-	return Cartoon.box(parent, UDim2.fromOffset(w, h), UDim2.fromOffset(x, y), color, radius, 2.5)
-end
-
-local function attr(field: string, count: number): number
-	local v = Root.me():GetAttribute(field)
-	return if typeof(v) == "number" and v >= 1 and v <= count then v else 1
-end
-
-local function drawPreview(stage: Frame)
-	stage:ClearAllChildren()
-	local skin = Look.skins[attr("LookSkin", #Look.skins)]
-	local shirt = Look.shirts[attr("LookShirt", #Look.shirts)]
-	local pants = Look.pants[attr("LookPants", #Look.pants)]
-	local hairColor = Look.hairColors[attr("LookHairColor", #Look.hairColors)]
-	local hairIdx, topIdx, botIdx =
-		attr("LookHair", #Look.hairs), attr("LookTop", #Look.tops), attr("LookBottom", #Look.bottoms)
-	local top, bottom = Look.tops[topIdx], Look.bottoms[botIdx]
-
-	if topIdx == 3 then
-		part(stage, 34, 48, 72, 36, shirt, 24)
-	end
-	local upper = if bottom.legs == "none" then skin else pants
-	local lower = if bottom.legs == "long" then pants else skin
-	part(stage, 36, 112, 30, 28, upper, 8)
-	part(stage, 74, 112, 30, 28, upper, 8)
-	part(stage, 36, 138, 30, 30, lower, 8)
-	part(stage, 74, 138, 30, 30, lower, 8)
-	if bottom.legs == "none" then
-		part(stage, 24, 106, 92, 40, pants, 14)
-	end
-	local sleeve = if top.sleeves == "long" then shirt else skin
-	part(stage, 6, 66, 24, 28, shirt, 10)
-	part(stage, 110, 66, 24, 28, shirt, 10)
-	part(stage, 6, 92, 24, 30, sleeve, 10)
-	part(stage, 110, 92, 24, 30, sleeve, 10)
-	part(stage, 30, 62, 80, 58, shirt, 12)
-	if topIdx == 3 then
-		part(stage, 44, 98, 52, 18, shirt:Lerp(Color3.new(0, 0, 0), 0.15), 6)
-	elseif topIdx == 4 then
-		part(stage, 67, 66, 6, 54, C.paper, 3)
-		part(stage, 38, 58, 26, 12, shirt:Lerp(Color3.new(0, 0, 0), 0.15), 4)
-		part(stage, 76, 58, 26, 12, shirt:Lerp(Color3.new(0, 0, 0), 0.15), 4)
-	end
-	local head = part(stage, 40, 0, 60, 60, skin, 60)
-	local faceBox = Instance.new("Frame")
-	faceBox.BackgroundTransparency = 1
-	faceBox.Size = UDim2.fromScale(1, 1)
-	faceBox.Parent = head
-	FaceDraw.build(faceBox, attr("LookFace", #Look.faces), 3)
-	if hairIdx == 6 then
-		part(stage, 38, -8, 64, 26, hairColor, 18)
-		part(stage, 30, 14, 56, 8, hairColor:Lerp(Color3.new(0, 0, 0), 0.3), 4)
-	elseif hairIdx >= 2 then
-		part(stage, 38, -8, 64, 26, hairColor, 18)
-		if hairIdx == 3 then
-			part(stage, 34, 8, 12, 72, hairColor, 6)
-			part(stage, 94, 8, 12, 72, hairColor, 6)
-		elseif hairIdx == 4 then
-			part(stage, 100, 4, 24, 24, hairColor, 24)
-		elseif hairIdx == 5 then
-			part(stage, 58, -22, 26, 26, hairColor, 26)
-		end
-	end
-end
-
-local function swatches(
-	parent: Instance,
-	y: number,
-	field: string,
-	colors: { Color3 },
-	size: number,
-	redraw: { () -> () }
-)
-	local me = Root.me()
-	local gap = 10
-	for i, col in colors do
-		local b = Instance.new("TextButton")
-		b.Text = ""
-		b.AutoButtonColor = false
-		b.BackgroundColor3 = col
-		b.BorderSizePixel = 0
-		b.Position = UDim2.fromOffset(16 + (i - 1) * (size + gap), y)
-		b.Size = UDim2.fromOffset(size, size)
-		b.Parent = parent
-		Cartoon.round(b, size)
-		local stroke = Cartoon.outline(b, 2)
-		b.Activated:Connect(function()
-			send(field, i)
-		end)
-		table.insert(redraw, function()
-			local on = me:GetAttribute(field) == i
-			stroke.Color = if on then C.sun else C.ink
-			stroke.Thickness = if on then 4 else 2
-		end)
-	end
-end
-
-local function choices(
-	parent: Instance,
-	y: number,
-	field: string,
-	names: { string },
-	perRow: number,
-	redraw: { () -> () }
-): number
-	local me = Root.me()
-	local gap = 8
-	local w = (WIDTH - 32 - gap * (perRow - 1)) / perRow
-	local buttons: { TextButton } = {}
-	for i, name in names do
-		local row, col = (i - 1) // perRow, (i - 1) % perRow
-		local b = Cartoon.button(
-			parent,
-			name,
-			C.paper,
-			UDim2.fromOffset(w, 34),
-			UDim2.fromOffset(16 + col * (w + gap), y + row * 40),
-			function()
-				send(field, i)
-			end
-		)
-		b.TextSize = 15
-		buttons[i] = b
-	end
-	table.insert(redraw, function()
-		local cur = me:GetAttribute(field)
-		for i, b in buttons do
-			local on = cur == i
-			Cartoon.setButton(b, if on then C.sun else C.paper, false)
-		end
-	end)
-	return y + ((#names - 1) // perRow + 1) * 40
+local function key(parent: Instance, str: string, x: number, y: number, w: number, h: number, fn: () -> ()): TextButton
+	local b = Cartoon.button(parent, str, recess, offset(w, h), offset(x, y), fn)
+	b.Name = str
+	b.TextSize = 18
+	b.UICorner.CornerRadius = UDim.new(0, 3)
+	b.UIStroke.Thickness = 1
+	b.TextColor3 = white
+	return b
 end
 
 function Wardrobe.build(parent: Instance, onClose: () -> ()): Frame
 	local me = Root.me()
-	local panel = Cartoon.box(parent, UDim2.fromOffset(WIDTH, 470), UDim2.fromOffset(14, 12), C.paper, 14, 2.5)
-	panel.ClipsDescendants = true
-	panel.Name = "Wardrobe"
-	panel.Visible = false
-	local fitPanel = Zones.fitBox(panel, WIDTH, 470, 24, 20, true)
-	Zones.onResize(function(vp)
-		local top = Zones.topInset() + 10
-		if vp.X < 520 then
-			panel.AnchorPoint = Vector2.new(0.5, 0)
-			panel.Position = UDim2.new(0.5, 0, 0, top)
-		else
-			panel.AnchorPoint = Vector2.new(0, 0)
-			panel.Position = UDim2.fromOffset(14, top)
-		end
-	end)
-
-	local bar = Cartoon.headerBar(panel, 46, 14)
-
-	local title = Cartoon.text(bar, "옷장", 20, Color3.new(1, 1, 1))
+	local shell = panel(parent, 0, 0, 738, 460, steel)
+	shell.Name = "Wardrobe"
+	shell.Visible = false
+	shell.AnchorPoint = Vector2.new(0.5, 0.5)
+	Cartoon.outline(shell, 3, ink)
+	local scale = Instance.new("UIScale")
+	scale.Parent = shell
+	local header = panel(shell, 0, 0, 0, 52, ink)
+	header.Size = UDim2.new(1, 0, 0, 52)
+	local title = label(header, "옷장", 24)
+	title.Position = offset(20, 0)
+	title.Size = offset(84, 52)
 	title.TextXAlignment = Enum.TextXAlignment.Left
-	title.Position = UDim2.fromOffset(16, 0)
-	title.Size = UDim2.fromOffset(150, 46)
-	title.ZIndex = 2
-
-	local close =
-		Cartoon.button(bar, "닫기", C.off, UDim2.fromOffset(68, 28), UDim2.fromOffset(WIDTH - 82, 9), onClose)
-	close.TextSize = 14
-	close.ZIndex = 2
-
-	local stageBg = Cartoon.box(panel, UDim2.fromOffset(WIDTH - 32, 174), UDim2.fromOffset(16, 56), C.paperDim, 12, 0)
-	local stage = Instance.new("Frame")
-	stage.BackgroundTransparency = 1
-	stage.Position = UDim2.fromOffset((WIDTH - 32 - 140) // 2, 4)
-	stage.Size = UDim2.fromOffset(140, 170)
-	stage.Parent = stageBg
-
-	local redraw: { () -> () } = {}
-	table.insert(redraw, function()
-		drawPreview(stage)
-	end)
-
-	local pages: { Frame } = {}
-	local tabHeights = { 164, 176, 280, 136 }
-	for i = 1, #TABS do
-		local page = Instance.new("Frame")
-		page.BackgroundTransparency = 1
-		page.Position = UDim2.fromOffset(0, CONTENT_Y)
-		page.Size = UDim2.new(1, 0, 0, tabHeights[i])
-		page.Visible = i == 1
-		page.Parent = panel
-		pages[i] = page
+	for i = 0, 2 do
+		panel(header, 100, 16 + i * 8, 48, 4, steel)
 	end
-
-	local tabButtons: { TextButton } = {}
-	local function showTab(i: number)
-		for k, page in pages do
-			page.Visible = k == i
-			Cartoon.setButton(tabButtons[k], if k == i then C.sun else C.paper, false)
+	local close = key(header, "닫기", 0, 6, 82, 40, onClose)
+	close.Position = UDim2.new(1, -90, 0, 6)
+	close.BackgroundColor3 = steel
+	close:SetAttribute("Fill", steel)
+	local rack = panel(shell, 309, 52, W, 406, steel)
+	local mirror = panel(shell, 12, 64, 288, 384, hex("82989D"))
+	mirror.ClipsDescendants = true
+	Cartoon.outline(mirror, 2, ink)
+	local floor = panel(mirror, 0, 0, 0, 0, hex("657B80"))
+	floor.Position = UDim2.fromScale(0, 0.79)
+	floor.Size = UDim2.fromScale(1, 0.21)
+	for _, edge in { 0, 1 } do
+		for i = 1, 13 do
+			local w = if i % 3 == 1 then 16 else 8
+			local mark = panel(mirror, 0, 0, w, 2, steel)
+			mark.Position = UDim2.new(edge, if edge == 0 then 0 else -w, i * 0.057, 0)
 		end
-		local totalH = CONTENT_Y + tabHeights[i] + 16
-		panel.Size = UDim2.fromOffset(WIDTH, totalH)
-		fitPanel(WIDTH, totalH)
 	end
-
-	local tabW = (WIDTH - 32 - 8 * (#TABS - 1)) / #TABS
-	for i, name in TABS do
-		tabButtons[i] = Cartoon.button(
-			panel,
-			name,
-			C.paper,
-			UDim2.fromOffset(tabW, 34),
-			UDim2.fromOffset(16 + (i - 1) * (tabW + 8), 240),
-			function()
-				showTab(i)
-			end
-		)
-		tabButtons[i].TextSize = 16
+	local stage = Fitting.view(mirror, nil, -0.23)
+	stage.viewport.Size = UDim2.new(1, 0, 1, -46)
+	stage.viewport.Active = true
+	local yaw, zoom = -0.23, false
+	local tab = 1
+	local function turn(delta: number)
+		yaw += delta
+		stage.aim(yaw, if zoom then (sections[tab] or "Head") else "Full")
 	end
-
-	-- 1 외형
-	caption(pages[1], "피부", 0)
-	swatches(pages[1], 26, "LookSkin", Look.skins, 34, redraw)
-	caption(pages[1], "얼굴", 74)
-	for i = 1, #Look.faces do
-		local b = Instance.new("TextButton")
-		b.Text = ""
-		b.AutoButtonColor = false
-		b.BackgroundColor3 = Look.skins[1]
-		b.BorderSizePixel = 0
-		b.Position = UDim2.fromOffset(16 + (i - 1) * 58, 100)
-		b.Size = UDim2.fromOffset(46, 46)
-		b.Parent = pages[1]
-		Cartoon.round(b, 46)
-		local stroke = Cartoon.outline(b, 2)
-		local box = Instance.new("Frame")
-		box.BackgroundTransparency = 1
-		box.Size = UDim2.fromScale(1, 1)
-		box.Parent = b
-		FaceDraw.build(box, i, 2)
-		b.Activated:Connect(function()
-			send("LookFace", i)
-		end)
-		table.insert(redraw, function()
-			local on = me:GetAttribute("LookFace") == i
-			stroke.Color = if on then C.sun else C.ink
-			stroke.Thickness = if on then 4 else 2
-		end)
-	end
-
-	-- 2 머리
-	caption(pages[2], "머리 모양", 0)
-	local names = {}
-	for _, h in Look.hairs do
-		table.insert(names, h.name)
-	end
-	local y = choices(pages[2], 24, "LookHair", names, 3, redraw)
-	caption(pages[2], "머리 색", y + 8)
-	swatches(pages[2], y + 32, "LookHairColor", Look.hairColors, 34, redraw)
-
-	-- 3 옷
-	caption(pages[3], "상의", 0)
-	names = {}
-	for _, t in Look.tops do
-		table.insert(names, t.name)
-	end
-	y = choices(pages[3], 24, "LookTop", names, 4, redraw)
-	caption(pages[3], "상의 색", y + 4)
-	swatches(pages[3], y + 28, "LookShirt", Look.shirts, 32, redraw)
-	caption(pages[3], "하의", y + 70)
-	names = {}
-	for _, b in Look.bottoms do
-		table.insert(names, b.name)
-	end
-	local y2 = choices(pages[3], y + 94, "LookBottom", names, 3, redraw)
-	caption(pages[3], "하의 색", y2 + 4)
-	swatches(pages[3], y2 + 28, "LookPants", Look.pants, 32, redraw)
-
-	-- 4 특기
-	caption(pages[4], "특기 선택", 0)
-	local note = Cartoon.text(pages[4], "", 14, C.muted)
-	note.FontFace = Type.body
-	note.TextXAlignment = Enum.TextXAlignment.Left
-	note.TextWrapped = true
-	note.Position = UDim2.fromOffset(16, 78)
-	note.Size = UDim2.fromOffset(WIDTH - 32, 44)
-	local specButtons: { [string]: TextButton } = {}
-	local specW = (WIDTH - 32 - 8 * (#SPECS - 1)) / #SPECS
-	for i, s in SPECS do
-		specButtons[s.key] = Cartoon.button(
-			pages[4],
-			s.name,
-			C.paper,
-			UDim2.fromOffset(specW, 38),
-			UDim2.fromOffset(16 + (i - 1) * (specW + 8), 26),
-			function()
-				Remotes.get("LobbyAction"):FireServer("specialty", s.key)
-			end
-		)
-		specButtons[s.key].TextSize = 16
-	end
-	table.insert(redraw, function()
-		local cur = me:GetAttribute("Specialty")
-		note.Text = if cur == nil then "기후 운동가" else ""
-		for _, s in SPECS do
-			local on = cur == s.key
-			Cartoon.setButton(specButtons[s.key], if on then C.sun else C.paper, false)
-			if on then
-				note.Text = s.note
-			end
+	local prev = key(mirror, "<", 0, 0, 54, 38, function()
+		turn(-math.pi / 4)
+	end)
+	local nextView = key(mirror, ">", 0, 0, 54, 38, function()
+		turn(math.pi / 4)
+	end)
+	prev.Position = UDim2.new(0.5, -109, 1, -44)
+	nextView.Position = UDim2.new(0.5, 55, 1, -44)
+	local focus: TextButton
+	focus = key(mirror, "확대", 0, 0, 94, 38, function()
+		zoom = not zoom
+		focus.Text = if zoom then "전신" else "확대"
+		turn(0)
+	end)
+	focus.Position = UDim2.new(0.5, -47, 1, -44)
+	local drag: InputObject? = nil
+	local lastX = 0
+	stage.viewport.InputBegan:Connect(function(io)
+		if io.UserInputType == Enum.UserInputType.MouseButton1 or io.UserInputType == Enum.UserInputType.Touch then
+			drag = io
+			lastX = io.Position.X
 		end
 	end)
-
-	showTab(1)
-	local function all()
+	local connections: { RBXScriptConnection } = {}
+	local function track(c: RBXScriptConnection)
+		table.insert(connections, c)
+	end
+	track(Input.InputChanged:Connect(function(io)
+		if not drag then
+			return
+		end
+		if
+			drag == io
+			or (
+				drag.UserInputType == Enum.UserInputType.MouseButton1
+				and io.UserInputType == Enum.UserInputType.MouseMovement
+			)
+		then
+			turn((io.Position.X - lastX) * math.pi * 2 / math.max(1, mirror.AbsoluteSize.X))
+			lastX = io.Position.X
+		end
+	end))
+	track(Input.InputEnded:Connect(function(io)
+		if drag == io then
+			drag = nil
+		end
+	end))
+	local nav: { TextButton } = {}
+	local page = panel(rack, 0, 64, W, 334, steel)
+	local refresh: () -> ()
+	local redraw: { ({ [string]: number }) -> () } = {}
+	local function selectPage(index: number)
+		tab = index
+		turn(0)
+		page:ClearAllChildren()
+		table.clear(redraw)
+		for i, b in nav do
+			Cartoon.setButton(b, if i == tab then lime else recess, false)
+		end
+		local field = fields[tab]
+		if tab == 5 then
+			local note = label(page, "", 18)
+			note.TextWrapped = true
+			note.Size = offset(W - 36, 68)
+			note.Position = offset(18, 245)
+			for i, item in specialties do
+				local b = key(page, item.name, 12, 2 + (i - 1) * 60, W - 24, 50, function()
+					Remotes.get("LobbyAction"):FireServer("specialty", item.key)
+				end)
+				table.insert(redraw, function()
+					local on = me:GetAttribute(field) == item.key
+					Cartoon.setButton(b, if on then lime else recess, false)
+					if on then
+						note.Text = item.note
+					elseif me:GetAttribute(field) == nil then
+						note.Text = "기후 운동가"
+					end
+				end)
+			end
+		else
+			local names: { string } = {}
+			if tab == 1 then
+				names = Look.faces
+			else
+				local options = if tab == 2 then Look.hairs elseif tab == 3 then Look.tops else Look.bottoms
+				for _, item in options do
+					table.insert(names, item.name)
+				end
+			end
+			local cols = if tab == 3 then 2 else 3
+			local gap = 8
+			local w = (W - 24 - gap * (cols - 1)) / cols
+			local h = if tab == 4 then 240 else 116
+			for i, name in names do
+				local b = key(
+					page,
+					"",
+					12 + (i - 1) % cols * (w + gap),
+					2 + ((i - 1) // cols) * (h + gap),
+					w,
+					h,
+					function()
+						Remotes.get("LobbyAction"):FireServer("look", { field = field, index = i })
+					end
+				)
+				b.Name = name
+				local tile =
+					Fitting.view(b, sections[tab], if tab == 1 then 0 elseif tab == 2 and i == 4 then 1.16 else -0.31)
+				tile.viewport.Position = offset(0, if tab == 4 then 31 else 3)
+				tile.viewport.Size = UDim2.new(1, 0, 1, if tab == 4 then -88 else -32)
+				local tag = panel(b, 0, h - 28, w, 28, recess)
+				local text = label(tag, name, 18)
+				local stroke = b.UIStroke
+				table.insert(redraw, function(v)
+					local selected = v[field] == i
+					local sample = table.clone(v)
+					sample[field] = i
+					if tab == 1 then
+						sample.LookHair = 1
+					end
+					tile.show(sample)
+					Cartoon.setButton(b, if selected then hex("73888D") else hex("53646C"), false)
+					tag.BackgroundColor3 = if selected then lime else recess
+					text.TextColor3 = if selected then ink else white
+					stroke.Thickness = if selected then 3 else 1
+					stroke.Color = if selected then lime else ink
+				end)
+			end
+			local dye = dyes[tab]
+			local row = colors[tab]
+			local pitch = (W - 16) / #row
+			for i, c in row do
+				local b = key(page, "", 8 + (i - 0.5) * pitch - 21, 270, 42, 42, function()
+					Remotes.get("LobbyAction"):FireServer("look", { field = dye, index = i })
+				end)
+				b.Name = dye .. i
+				b.UICorner.CornerRadius = UDim.new(0.5, 0)
+				local dot = Cartoon.box(b, offset(14, 14), UDim2.new(0.5, -7, 0.5, -7), Cartoon.contrastText(c), 7, 0)
+				table.insert(redraw, function(v)
+					local active = tab ~= 2 or v.LookHair ~= 1
+					local on = active and v[dye] == i
+					b.Visible = active
+					Cartoon.setButton(b, c, false)
+					b.UIStroke.Color = if on then lime else ink
+					b.UIStroke.Thickness = if on then 3 else 1
+					dot.Visible = on
+				end)
+			end
+		end
+		refresh()
+	end
+	for i, name in tabs do
+		nav[i] = key(rack, name, 12 + (i - 1) * 80, 10, 72, 44, function()
+			selectPage(i)
+		end)
+	end
+	refresh = function()
+		if not shell.Visible then
+			return
+		end
+		local v = Look.read(me)
+		local ready = stage.show(v)
 		for _, f in redraw do
-			f()
+			f(v)
 		end
+		stage.viewport.Visible = ready
 	end
-	for _, a in ALL_FIELDS do
-		me:GetAttributeChangedSignal(a):Connect(all)
+	for field in Look.fields do
+		track(me:GetAttributeChangedSignal(field):Connect(refresh))
 	end
-	all()
-	return panel
+	track(me:GetAttributeChangedSignal("Specialty"):Connect(refresh))
+	track(ReplicatedStorage.ChildAdded:Connect(function(child)
+		if child.Name == "Wear07" then
+			refresh()
+		end
+	end))
+	track(ReplicatedStorage.DescendantAdded:Connect(function(child)
+		if
+			shell.Visible
+			and not stage.viewport.Visible
+			and child:IsA("MeshPart")
+			and child.Parent
+			and child.Parent.Name == "Wear07"
+			and Wear.ready()
+		then
+			refresh()
+		end
+	end))
+	shell:GetPropertyChangedSignal("Visible"):Connect(function()
+		drag = nil
+		if shell.Visible then
+			yaw = -0.23
+			zoom = false
+			focus.Text = "확대"
+			selectPage(tab)
+		else
+			page:ClearAllChildren()
+			table.clear(redraw)
+		end
+	end)
+	shell.Destroying:Connect(function()
+		for _, c in connections do
+			c:Disconnect()
+		end
+	end)
+	Zones.onResize(function(vp)
+		local inset = Zones.topInset()
+		local height = math.max(1, vp.Y - inset - 16)
+		local portrait = vp.X < height * 0.98
+		local width = if portrait then W else 738
+		local h = if portrait then 706 else 460
+		shell.Position = UDim2.new(0.5, 0, 0.5, inset / 2)
+		shell.Size = offset(width, h)
+		scale.Scale = math.min(1, (vp.X - 16) / width, height / h)
+		rack.Position = if portrait then offset(0, 298) else offset(309, 52)
+		mirror.Size = if portrait then offset(W - 24, 234) else offset(288, 384)
+	end)
+	return shell
 end
-
 return Wardrobe

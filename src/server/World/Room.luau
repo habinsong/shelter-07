@@ -5,6 +5,7 @@ local Ctx = require(script.Parent.Parent.Core.Context)
 local Build = require(script.Parent.Build)
 local Layout = require(script.Parent.Layout)
 local Models = require(script.Parent.Models)
+local SoundLoops = require(script.Parent.SoundLoops)
 local P = Ctx.Palette
 
 local Room = {}
@@ -89,6 +90,9 @@ local function lamp(parent: Model, name: string, cf: CFrame, range: number)
 	light.Shadows = true
 	light.Parent = diffuser
 	CollectionService:AddTag(diffuser, "Lamp")
+	if name:match("Lamp1$") and not name:match("^Corridor") then
+		SoundLoops.add(diffuser, "LampHum")
+	end
 end
 
 -- 천장 I빔 두 개(거주실은 세 개)와 램프. 빔은 방 깊이에 맞춰 줄인다.
@@ -136,10 +140,19 @@ function Room.build(): Model
 
 	for _, name in Layout.order do
 		local r = Layout.rooms[name]
-		local shell =
-			Models.spawn(m, r.model, CFrame.new(r.center) * CFrame.Angles(0, r.turn, 0), { name = name .. "Shell" })
-		stripPlain(shell)
-		lighting(m, r)
+		if name == "Hatch" then
+			-- 천창과 흡기구가 뚫린 전용 벽체는 발전 설비와 한 세트다.
+			local floor = Build.model(m, "HatchShell")
+			Build.part(floor, "Floor", Vector3.new(2*r.hx, 0.4, 2*r.hz), Layout.at(name, 0, -0.2, 0), P.ConcreteDark, Enum.Material.Concrete, {CanCollide=false})
+			for i, z in { -5, 5 } do
+				lamp(m, "HatchLamp" .. i, Layout.at(name, 0, 10.1, z), 22)
+			end
+		else
+			local shell =
+				Models.spawn(m, r.model, CFrame.new(r.center) * CFrame.Angles(0, r.turn, 0), { name = name .. "Shell" })
+			stripPlain(shell)
+			lighting(m, r)
+		end
 		doorSigns(m, r)
 	end
 

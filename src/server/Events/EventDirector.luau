@@ -22,18 +22,31 @@ local token = 0
 local active: { [string]: boolean } = {}
 local plans: { [number]: { string } } = {}
 -- 날씨로 오는 이벤트. 탄소가 쌓이면 이쪽이 늘어난다. 예보도 이것만 알려 준다.
+local MAX_ACTIVE = 2
+local RETRY_SECONDS = 10 -- 자리가 없으면 이만큼 기다렸다가 건너뛴다
 local HAZARD = { Heat = true, Flood = true, Storm = true, Blackout = true, Breach = true }
 
+-- 동시에 벌어지는 사건 수. 라디오 예보는 위험이 아니라서 자리를 차지하지 않는다.
 function EventDirector.activeCount(): number
 	local n = 0
-	for _ in active do
-		n += 1
+	for name in active do
+		if name ~= "Forecast" then
+			n += 1
+		end
 	end
 	return n
 end
 
+local function blocked(name: string): boolean
+	return active[name] == true or (name ~= "Forecast" and EventDirector.activeCount() >= MAX_ACTIVE)
+end
+
 local function trigger(name: string, mine: number)
-	if mine ~= token or active[name] or EventDirector.activeCount() >= 2 then
+	local waited = 0
+	while mine == token and blocked(name) and waited < RETRY_SECONDS do
+		waited += task.wait(0.5)
+	end
+	if mine ~= token or not State.get("RunActive") or blocked(name) then
 		return
 	end
 	active[name] = true
@@ -47,7 +60,18 @@ local function trigger(name: string, mine: number)
 	end)
 end
 
--- 그날 이벤트 목록을 한 번 뽑아 둔다. 탄소가 높으면 날씨 이벤트가 늘어난다(최대 2건).
+local function draw(from: { string }, taken: { string }): string?
+	local left = {}
+	for _, name in from do
+		if not table.find(taken, name) then
+			table.insert(left, name)
+		end
+	end
+	return if #left > 0 then left[math.random(#left)] else nil
+end
+
+-- 그날 이벤트 목록을 한 번 뽑아 둔다. 같은 날 같은 이벤트는 겹치지 않는다.
+-- 탄소가 높으면 날씨 이벤트가 늘어난다(최대 2건).
 function EventDirector.plan(day: number): { string }
 	local known = plans[day]
 	if known then
@@ -56,7 +80,10 @@ function EventDirector.plan(day: number): { string }
 	local entry = Days[math.clamp(day, 1, #Days)]
 	local list: { string } = {}
 	for _ = 1, entry.count do
-		table.insert(list, entry.pool[math.random(#entry.pool)])
+		local name = draw(entry.pool, list)
+		if name then
+			table.insert(list, name)
+		end
 	end
 	if day >= 3 then
 		local extra = math.min(2, math.floor((State.get("Carbon") or 0) / C.extraEventPerCarbon))
@@ -66,11 +93,11 @@ function EventDirector.plan(day: number): { string }
 				table.insert(weather, name)
 			end
 		end
-		if #weather == 0 then
-			weather = { "Heat", "Flood" }
-		end
 		for _ = 1, extra do
-			table.insert(list, weather[math.random(#weather)])
+			local name = draw(weather, list) or draw({ "Heat", "Flood", "Storm" }, list)
+			if name then
+				table.insert(list, name)
+			end
 		end
 	end
 	plans[day] = list
@@ -97,8 +124,10 @@ function EventDirector.scheduleDay(day: number)
 	local list = EventDirector.plan(day)
 	local k = DayClock.length() / Balance.DayLength
 	local lo, hi = Balance.EventWindow[1] * k, Balance.EventWindow[2] * k
-	-- 라디오 예보는 매일 한 번 열린다.
-	task.delay((20 - Balance.DawnEnd) * k, trigger, "Forecast", mine)
+	-- 라디오 예보는 매일 한 번 열린다. 마지막 날은 알려 줄 내일이 없다.
+	if day < (State.get("TotalDays") or 0) then
+		task.delay((20 - Balance.DawnEnd) * k, trigger, "Forecast", mine)
+	end
 	for i, name in list do
 		local at = lo + (hi - lo) * ((i - 1 + math.random()) / #list)
 		task.delay(at - Balance.DawnEnd * k, trigger, name, mine)
@@ -107,6 +136,7 @@ end
 
 function EventDirector.reset()
 	plans = {}
+	CATALOG.Choice.reset()
 end
 
 function EventDirector.stop()

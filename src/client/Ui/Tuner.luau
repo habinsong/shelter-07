@@ -1,13 +1,12 @@
 --!strict
 -- 라디오 주파수 맞추기 미니게임: 바늘이 초록 구간을 지날 때 정지한다.
-local ContextActionService = game:GetService("ContextActionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
-local UserInputService = game:GetService("UserInputService")
 local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
 local Type = require(ReplicatedStorage.Shared.Config.Typography)
 local Audio = require(script.Parent.Parent.Senses.Audio)
+local Actions = require(script.Parent.Parent.Input.Actions)
 local Cartoon = require(script.Parent.Cartoon)
 local Root = require(script.Parent.Root)
 local Zones = require(script.Parent.Zones)
@@ -41,10 +40,17 @@ function Tuner.start()
 
 	local card: Frame? = nil
 	local conn: RBXScriptConnection? = nil
-	local isTouch = UserInputService.TouchEnabled
+	-- 바늘이 움직이는 동안만 켠다. 스페이스와 A 버튼이 점프로도 눌리지 않게 막는다.
+	local input = Actions.context("TuneInput", true)
+	input.Enabled = false
+	local stop: () -> () = function() end
+	Actions.bind(input, "TuneStop", { Enum.KeyCode.Space, Enum.KeyCode.ButtonA }, function()
+		stop()
+	end)
 
 	local function close()
-		ContextActionService:UnbindAction("TuneLock")
+		input.Enabled = false
+		stop = function() end
 		if conn then
 			conn:Disconnect()
 			conn = nil
@@ -87,9 +93,9 @@ function Tuner.start()
 		trackWrap.Size = UDim2.fromOffset(TRACK_W, 30)
 		trackWrap.Parent = f
 
-	local isComms = Root.me():GetAttribute("Specialty") == "Comms"
-	local zoneW = if isComms then ZONE * 1.5 else ZONE
-	local speed = if isComms then SPEED * 0.82 else SPEED
+		local isComms = Root.me():GetAttribute("Specialty") == "Comms"
+		local zoneW = if isComms then ZONE * 1.5 else ZONE
+		local speed = if isComms then SPEED * 0.82 else SPEED
 		local track = Cartoon.box(trackWrap, UDim2.fromScale(1, 1), UDim2.fromOffset(0, 0), C.ink, 8, 2)
 		track.ClipsDescendants = true
 		local center = 0.2 + math.random() * 0.6
@@ -156,19 +162,15 @@ function Tuner.start()
 					end
 				end
 			end)
-			ContextActionService:UnbindAction("TuneLock")
+			input.Enabled = false
 			if conn then
 				conn:Disconnect()
 				conn = nil
 			end
 		end
 
-		ContextActionService:BindActionAtPriority("TuneLock", function(_, state)
-			if state == Enum.UserInputState.Begin then
-				finish()
-			end
-			return Enum.ContextActionResult.Sink
-		end, false, Enum.ContextActionPriority.High.Value, Enum.KeyCode.Space)
+		stop = finish
+		input.Enabled = true
 
 		conn = RunService.RenderStepped:Connect(function()
 			local t = (os.clock() - t0) * speed
@@ -179,6 +181,8 @@ function Tuner.start()
 			end
 		end)
 
+		local device = Actions.device()
+		local isTouch = device == "Touch"
 		local stopBtn = Cartoon.button(
 			f,
 			if isTouch then "정지" else "",
@@ -191,7 +195,7 @@ function Tuner.start()
 			stopBtn.TextSize = 20
 		else
 			local key = Cartoon.box(stopBtn, UDim2.fromOffset(62, 24), UDim2.fromOffset(12, 11), C.paper, 6, 0)
-			local kt = Cartoon.text(key, "Space", 13, C.ink)
+			local kt = Cartoon.text(key, if device == "Gamepad" then "A" else "Space", 13, C.ink)
 			kt.Size = UDim2.fromScale(1, 1)
 			local bl = Cartoon.text(stopBtn, "정지", 19, Color3.new(1, 1, 1))
 			bl.Position = UDim2.fromOffset(82, 0)

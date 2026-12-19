@@ -27,7 +27,7 @@ function Shake.start()
 				table.remove(active, i)
 			else
 				local fade = math.sin(math.pi * math.clamp(k, 0, 1)) -- 부드럽게 올라갔다 내려옴
-				local a = s.amp * fade * Settings.shake * (0.4 + Settings.intensity)
+				local a = s.amp * fade * Settings.shake * 1.1
 				x += math.noise(now * s.freq, s.seed) * a
 				y += math.noise(now * s.freq, s.seed + 9) * a
 				z += math.noise(now * s.freq, s.seed + 21) * a * 0.5

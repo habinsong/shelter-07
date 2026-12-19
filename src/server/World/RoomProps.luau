@@ -1,5 +1,5 @@
 --!strict
--- 비어 보이던 방의 벽을 채우는 소품: 기계실·정수실 배관 랙, 탈출구 방 사물함.
+-- 기계실·정수실 배관 랙과 거주실 수납장.
 local Build = require(script.Parent.Build)
 local Models = require(script.Parent.Models)
 local Layout = require(script.Parent.Layout)
@@ -26,8 +26,6 @@ function RoomProps.build(parent: Model)
 	local hit = parent.Collision
 	rack(m, hit, "Machine", -2, -9.4, FACE_SOUTH)
 	rack(m, hit, "Water", 0, 9.4, CFrame.new())
-	lockers(m, hit, "Hatch", -11.2, -2.5, FACE_WEST)
-	lockers(m, hit, "Hatch", 11.2, -2.5, FACE_EAST)
 	-- 거주실 동·서 벽: 출입구(z ±3) 양옆
 	rack(m, hit, "Hub", -19.4, -7, FACE_WEST)
 	lockers(m, hit, "Hub", -19.2, 7, FACE_WEST)

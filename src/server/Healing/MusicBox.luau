@@ -1,5 +1,4 @@
 --!strict
-local Players = game:GetService("Players")
 local Ctx = require(script.Parent.Parent.Core.Context)
 local Cues = require(script.Parent.Parent.Core.Cues)
 local State = require(script.Parent.Parent.Needs.State)
@@ -15,10 +14,11 @@ local lastDay = 0
 
 function MusicBox.build(parent: Model)
 	local m = Build.model(parent, "MusicBox")
-	Models.spawn(m, "MusicShelf", CFrame.new(-14, 0, 12.95))
-	Models.hitbox(parent.Collision, "MusicShelfHit", Vector3.new(3.4, 2.6, 2), CFrame.new(-14, 1.3, 12.95))
-	local box = Models.mesh(Models.spawn(m, "MusicBox", CFrame.new(-14, 2.6, 12.95)), "MusicBox_Wood")
-	StationBase.attach(box, {
+	local shelf = CFrame.new(-16.2, 0, 12.95)
+	Models.spawn(m, "MusicShelf", shelf)
+	Models.hitbox(parent.Collision, "MusicShelfHit", Vector3.new(3.4, 2.6, 2), shelf * CFrame.new(0, 1.3, 0))
+	local box = Models.mesh(Models.spawn(m, "MusicBox", shelf * CFrame.new(0, 2.6, 0)), "MusicBox_Wood")
+	local prompt = StationBase.attach(box, {
 		action = "태엽 감기",
 		hold = 2,
 		nightOnly = true,
@@ -37,6 +37,8 @@ function MusicBox.build(parent: Model)
 			end
 		end,
 	})
+	prompt:AddTag("Ritual_Music")
+	prompt.UIOffset = Vector2.new(0, 42)
 end
 
 function MusicBox.reset()

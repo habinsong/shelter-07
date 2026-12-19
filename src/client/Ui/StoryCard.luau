@@ -1,11 +1,12 @@
 --!strict
--- 이야기 전달: 로비의 도입 브리핑 4컷(서아 무전), 새벽 도윤 일지, 예보 서아 방송.
+-- 이야기 전달: 로비의 도입 브리핑 4컷(서아 무전), 새벽 도윤이의 일지, 예보 서아 방송.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
 local Story = require(ReplicatedStorage.Shared.Config.Story)
 local Type = require(ReplicatedStorage.Shared.Config.Typography)
 local Audio = require(script.Parent.Parent.Senses.Audio)
+local Actions = require(script.Parent.Parent.Input.Actions)
 local Cartoon = require(script.Parent.Cartoon)
 local Speech = require(script.Parent.Speech)
 local Root = require(script.Parent.Root)
@@ -15,6 +16,13 @@ local C = Cartoon.color
 local StoryCard = {}
 
 local BUBBLE_SECONDS = 14
+-- 쓰는 장치에 맞춘 조작 안내와 쪽 넘김 안내
+local GUIDE: { [string]: string } = {
+	Keyboard = "E 길게 누르기: 작동   /   V: 시점 전환   /   M: 설정",
+	Gamepad = "X 길게 누르기: 작동   /   R3: 시점 전환   /   ↑: 설정",
+	Touch = "버튼 길게 누르기: 작동   /   우측 버튼: 시점 전환",
+}
+local NEXT: { [string]: string } = { Keyboard = "클릭 또는 Space", Gamepad = "A", Touch = "화면 터치" }
 local gui: ScreenGui
 local day, total = 0, 0
 
@@ -84,13 +92,8 @@ local function intro()
 	footerTop.ZIndex = 12
 	footerTop.Parent = footer
 
-	local isTouch = UserInputService.TouchEnabled
-	local keys = Cartoon.text(
-		footer,
-		if isTouch then "버튼 길게 누르기: 작동   /   우측 버튼: 시점 전환" else "E 길게 누르기: 작동   /   V: 시점 전환",
-		14,
-		C.muted
-	)
+	local device = Actions.device()
+	local keys = Cartoon.text(footer, GUIDE[device], 14, C.muted)
 	keys.FontFace = Type.body
 	keys.Position = UDim2.fromOffset(20, 0)
 	keys.Size = UDim2.fromOffset(350, 42)
@@ -107,7 +110,9 @@ local function intro()
 	local page = 0
 	local conn: RBXScriptConnection? = nil
 	local phaseConn: RBXScriptConnection? = nil
+	local input = Actions.context("StoryInput", true)
 	local function close()
+		input:Destroy()
 		if conn then
 			conn:Disconnect()
 			conn = nil
@@ -132,25 +137,23 @@ local function intro()
 			return
 		end
 		body.Text = Cartoon.lines(pages[page])
-		hint.Text = if isTouch
-			then ("%d / %d   화면 터치"):format(page, #pages)
-			else ("%d / %d   클릭 또는 Space"):format(page, #pages)
+		hint.Text = ("%d / %d   %s"):format(page, #pages, NEXT[device])
 	end
 
-	conn = UserInputService.InputBegan:Connect(function(input, processed)
+	local function turn()
+		Audio.play2D("PageTurn", 0.55)
+		show()
+	end
+	conn = UserInputService.InputBegan:Connect(function(press, processed)
 		if processed then
 			return
 		end
-		local t = input.UserInputType
-		if
-			t == Enum.UserInputType.MouseButton1
-			or t == Enum.UserInputType.Touch
-			or input.KeyCode == Enum.KeyCode.Space
-		then
-			Audio.play2D("PageTurn", 0.55)
-			show()
+		local t = press.UserInputType
+		if t == Enum.UserInputType.MouseButton1 or t == Enum.UserInputType.Touch then
+			turn()
 		end
 	end)
+	Actions.bind(input, "NextPage", { Enum.KeyCode.Space, Enum.KeyCode.ButtonA }, turn)
 	show()
 	phaseConn = Remotes.get("Phase").OnClientEvent:Connect(function(phase: string)
 		if phase ~= "Lobby" and screen.Parent then

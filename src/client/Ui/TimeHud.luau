@@ -15,14 +15,14 @@ local PHASE_NAME = { Dawn = "새벽", Day = "낮", Dusk = "해질녘", Night = "
 local PANEL_W, PANEL_H = Zones.CENTER_W, 58
 local BAR_X, BAR_W = 108, 214
 
-function TimeHud.start()
+function TimeHud.start(toggleJournal: (() -> ())?)
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "TimeHud"
 	gui.ResetOnSpawn = false
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.DisplayOrder = 3
 	gui.Parent = Root.gui()
-	Zones.fit(gui)
+	Zones.fitTop(gui, "center")
 	local state = ReplicatedStorage:WaitForChild("ShelterState")
 
 	local panel = Cartoon.box(gui, UDim2.fromOffset(PANEL_W, PANEL_H), Zones.center(PANEL_W, 10), C.paper, 14, 2.5)
@@ -31,6 +31,30 @@ function TimeHud.start()
 	local badge = Cartoon.box(panel, UDim2.fromOffset(88, 40), UDim2.fromOffset(9, 9), C.header, 10, 0)
 	local dayText = Cartoon.text(badge, "", 18, Color3.new(1, 1, 1))
 	dayText.Size = UDim2.fromScale(1, 1)
+	if toggleJournal then
+		local open = Instance.new("TextButton")
+		open.Name = "OpenJournal"
+		open.Size = UDim2.fromScale(1, 1)
+		open.BackgroundTransparency = 1
+		open.Text = ""
+		open.Parent = badge
+		open.Activated:Connect(toggleJournal)
+		local tag = Cartoon.text(open, "도윤이의 일지", 13, C.sun)
+		tag.Size = UDim2.fromOffset(88, 18)
+		tag.Position = UDim2.fromOffset(0, 20)
+		local function sync()
+			local me = Root.me()
+			open.Visible = me:GetAttribute("InRun") == true
+				and not me:GetAttribute("InVr")
+				and not me:GetAttribute("Downed")
+			dayText.Size = UDim2.fromOffset(88, if open.Visible then 22 else 40)
+			dayText.TextSize = if open.Visible then 15 else 18
+		end
+		for _, key in { "InRun", "Downed", "InVr" } do
+			Root.me():GetAttributeChangedSignal(key):Connect(sync)
+		end
+		sync()
+	end
 
 	local phaseText = Cartoon.text(panel, "", 14, C.muted)
 	phaseText.Position = UDim2.fromOffset(BAR_X, 6)

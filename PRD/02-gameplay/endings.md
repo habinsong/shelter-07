@@ -1,13 +1,13 @@
 # 엔딩 (5종, 2026-12-18 코드 반영)
 
-코드 이름은 Transition, Endure, Garden, Silence, Frugal이다. 판정은 `RunController.pickEnding`: Garden → Transition → Frugal → Endure 순서로 먼저 맞는 것을 쓴다. Silence는 전원 기절 때 따로 `finish`를 부른다.
+코드 이름은 Transition, Endure, Garden, Silence, Frugal이다. 판정은 `RunController.pickEnding`: Garden → Transition → Frugal → Endure 순서로 먼저 맞는 것을 쓴다. Silence는 생존 수치가 하나라도 0이 되는 즉시 `finish`를 부른다.
 
 | 표시 이름 | 코드 | 조건 | 톤 |
 |---|---|---|---|
 | 전환 | Transition | 끝까지 생존 + 전환 진행도 80 이상 | 패널과 터빈이 도는 지상 |
 | 버팀 | Endure | 끝까지 생존, 위 조건들에 못 미침 | 아직 끝나지 않은 아침, 다음 판 힌트 |
 | 정원 | Garden | 평온 평균 80 이상 + 화분 완성 | 화분을 지상에 옮겨 심음 |
-| 침묵 | Silence | 전원 기절 | 조용히 흐려지는 화면, 처벌 문구 없음 |
+| 침묵 | Silence | [공유 수치 5종 또는 참가자 개인 수치 2종](survival-needs.md) 중 하나가 0 | 조용히 흐려지는 화면, 처벌 문구 없음 |
 | 절전 | Frugal | 디젤을 안 쓴 날 5일 이상 | 불을 아낀 방, 촛불 같은 난로 |
 
 ## 디브리프 카드 (신규, 모든 엔딩 뒤 1장)

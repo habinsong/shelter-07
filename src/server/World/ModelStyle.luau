@@ -110,11 +110,11 @@ local STYLES: { [string]: Style } = {
 	Gen_Flywheel = s(STEEL, M.Metal),
 	Gen_Motor = s(P.Fabric, M.Metal),
 	Stove_Body = s(P.Rubber, M.Metal),
-	Stove_DoorFrame = s(P.Vent, M.Metal),
+	Stove_DoorFrame = s("404246", M.Metal),
 	Stove_Fire = s(P.Warn, M.Neon),
-	Stove_Flue = s(STEEL, M.Metal),
-	Stove_Handle = s(P.Safe, M.Metal),
-	Stove_Top = s(P.Rubber, M.Metal),
+	Stove_Flue = s("313338", M.Metal),
+	Stove_Handle = s("AB7846", M.Metal),
+	Stove_Top = s("26282C", M.Metal),
 	KitchenCounter_Body = s(P.Wood, M.Wood),
 	KitchenCounter_Handles = s(P.Vent, M.Metal),
 	KitchenCounter_Top = s("8A6A4C", M.Wood),
@@ -165,6 +165,44 @@ local STYLES: { [string]: Style } = {
 	Cat_Nose = s("C48A8A", M.SmoothPlastic),
 	Table_Frame = s(P.Rubber, M.Metal),
 	Table_Top = s(P.Wood, M.Wood),
+	-- 공동 식탁과 해먹 위 인화 사진. 지도와 사진은 GLB에 포함된 인쇄 색을 유지한다.
+	Lamp_Red = s("A23B2B", M.Metal),
+	Lamp_Iron = s("30353A", M.Metal),
+	Lamp_Tin = s("9DA6A4", M.Metal),
+	Lamp_Glass = s("EBD9AC", M.SmoothPlastic),
+	Lamp_Brass = s("D09A4E", M.Metal),
+	Pot_Leather = s("72432E", M.Wood),
+	Pot_Iron = s("30353A", M.Metal),
+	Pot_Enamel = s("285857", M.SmoothPlastic),
+	Pot_Ivory = s("F4E7C4", M.SmoothPlastic),
+	Pot_Tin = s("9DA6A4", M.Metal),
+	Soup_Stew = s("AB4926", M.SmoothPlastic),
+	Soup_Carrot = s("FC892E", M.SmoothPlastic),
+	Soup_Potato = s("EDD188", M.SmoothPlastic),
+	Soup_Meat = s("773529", M.SmoothPlastic),
+	Soup_Pea = s("6D963C", M.SmoothPlastic),
+	Opener_Iron = s("30353A", M.Metal),
+	Opener_Red = s("96392C", M.SmoothPlastic),
+	Opener_Tin = s("9DA6A4", M.Metal),
+	Map_Print = s("FFFFFF", M.SmoothPlastic),
+	Compass_Brass = s("D09A4E", M.Metal),
+	Compass_Ivory = s("F4E7C4", M.SmoothPlastic),
+	Compass_Iron = s("30353A", M.Metal),
+	Compass_Ink = s("454240", M.SmoothPlastic),
+	Compass_Red = s("96392C", M.Metal),
+	Log_Leather = s("72432E", M.Leather),
+	Log_Paper = s("E5D5AF", M.SmoothPlastic),
+	Log_Ivory = s("F4E7C4", M.SmoothPlastic),
+	Log_Tape = s("CEAC72", M.SmoothPlastic),
+	Log_Red = s("96392C", M.Fabric),
+	Pencil_Brass = s("D09A4E", M.SmoothPlastic),
+	Pencil_Tin = s("9DA6A4", M.Metal),
+	Pencil_Red = s("96392C", M.SmoothPlastic),
+	Pencil_Paper = s("E5D5AF", M.Wood),
+	Pencil_Ink = s("454240", M.SmoothPlastic),
+	Photo_White = s("F2EDE3", M.SmoothPlastic),
+	Photo_Print = s("FFFFFF", M.SmoothPlastic),
+	Photo_Tape = s("CEAC72", M.SmoothPlastic),
 	-- XR
 	HoloEmitter_Base = s(P.Rubber, M.Metal),
 	HoloEmitter_Edge = s(P.Vent, M.Metal),
@@ -262,6 +300,16 @@ local STYLES: { [string]: Style } = {
 	Forest_Terrain = s("4F7A3A", M.Grass),
 }
 
+for i = 1, 6 do
+	local prefix = "Tin" .. i .. "_"
+	STYLES[prefix .. "Tin"] = s("9DA6A4", M.Metal)
+	STYLES[prefix .. "Iron"] = s("30353A", M.Metal)
+	STYLES[prefix .. "Ivory"] = s("F4E7C4", M.SmoothPlastic)
+	STYLES[prefix .. "Red"] = s("96392C", M.SmoothPlastic)
+	STYLES[prefix .. "Olive"] = s("768047", M.SmoothPlastic)
+	STYLES[prefix .. "Blue"] = s("3D6484", M.SmoothPlastic)
+end
+
 -- 접두사 규칙: 헤드셋·고글은 부품 이름이 같은 형식이다.
 local SUFFIX: { [string]: Style } = {
 	-- 방 구조 모델(Hub, RoomEnd, RoomCorner, Corridor)
@@ -284,7 +332,31 @@ local SUFFIX: { [string]: Style } = {
 
 local FALLBACK = s(P.Vent, M.Metal)
 
+-- 해치실은 GLB 노드 이름의 마지막 필드가 자재다.
+local BAY: { [string]: Style } = {
+	Concrete = s("536069", M.Concrete), Iron = s("30414A", M.Metal),
+	Steel = s("71838B", M.Metal), Zinc = s("B4C4C9", M.Metal),
+	Black = s("19262D", M.Metal), Blue = s("163767", M.SmoothPlastic),
+	Indigo = s("234B78", M.SmoothPlastic), Copper = s("B47348", M.Metal),
+	Safety = s("E4AB45", M.SmoothPlastic), Seal = s("0E171F", M.SmoothPlastic),
+	Red = s("A03828", M.SmoothPlastic), Glass = s("A1D1DF", M.Glass, 0.54),
+	Daylight = s("ECF7FF", M.Neon), Green = s("92BFB1", M.Metal),
+	Light = s("FFEDCB", M.Neon), Teal = s("346365", M.Metal),
+	Deck = s("41525B", M.DiamondPlate), Datum = s("52636A", M.DiamondPlate),
+	Rotor = s("D1DAD9", M.SmoothPlastic), Nacelle = s("395159", M.Metal),
+	Tower = s("66818A", M.Metal), Base = s("3B4B54", M.Metal),
+	Stand = s("819198", M.Metal), Bus = s("85A0B1", M.Metal),
+}
+
 local ModelStyle = {}
+
+function ModelStyle.applyBay(part: BasePart)
+	local key = part.Name:match("_(%w+)$")
+	local style = assert(key and BAY[key], part.Name)
+	part.Material = style.material
+	part.Color = style.color
+	part.Transparency = style.transparency or 0
+end
 
 function ModelStyle.lookup(name: string): Style
 	local exact = STYLES[name]

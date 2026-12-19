@@ -26,6 +26,7 @@ type Door = {
 	plate: { BasePart },
 	home: { CFrame },
 	light: BasePart,
+	lever: BasePart,
 	hit: BasePart?,
 	centre: CFrame,
 	sealed: boolean,
@@ -62,14 +63,12 @@ function Bulkhead.build(parent: Model)
 			plate = plate,
 			home = home,
 			light = Models.mesh(m, "Bulkhead_Light"),
+			lever = Models.mesh(m, "Bulkhead_Lever"),
 			centre = cf,
 			sealed = false,
 		}
 		doors[side] = d
 		setLight(d, false)
-	if RunService:IsRunning() then
-		Cues.all("Bulkhead", d.centre.Position)
-	end
 		if not spec.switch then
 			-- 잠긴 문 옆 상자: 누르면 아무 일도 없고, 언제 열리는지만 알려 준다.
 			StationBase.attach(box, {
@@ -95,6 +94,22 @@ function Bulkhead.build(parent: Model)
 			end,
 		})
 	end
+end
+
+-- 경보가 끝나면 격벽이 다시 열리기 전에도 조작 표시는 즉시 끈다.
+function Bulkhead.markLever(side: string, active: boolean)
+	local lever = doors[side].lever
+	if active then
+		lever:SetAttribute("ArKind", "Bulkhead")
+		lever:AddTag("ArTag")
+	else
+		lever:RemoveTag("ArTag")
+	end
+end
+
+function Bulkhead.isSealed(side: string): boolean
+	local door = doors[side]
+	return door ~= nil and door.sealed
 end
 
 function Bulkhead.lower(side: string)
@@ -130,7 +145,7 @@ end
 
 function Bulkhead.raise(side: string)
 	local d = doors[side]
-	if not d then
+	if not d or not d.sealed then
 		return
 	end
 	d.sealed = false

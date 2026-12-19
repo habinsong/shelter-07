@@ -52,7 +52,8 @@ function Models.spawn(parent: Instance, name: string, cf: CFrame, opts: Opts?): 
 end
 
 function Models.mesh(model: Model, partName: string): MeshPart
-	local p = model:FindFirstChild(partName)
+	-- GLB는 각 MeshPart가 별도의 노드 모델 아래에 들어온다.
+	local p = model:FindFirstChild(partName, true)
 	assert(p and p:IsA("MeshPart"), "부품 없음: " .. model.Name .. "/" .. partName)
 	return p
 end

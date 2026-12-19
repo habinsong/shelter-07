@@ -8,9 +8,9 @@
 | 에너지 전환 | 전기원 선택, 탄소, 기후 압력, 전환 진행도 (계획) | energy-transition.md |
 | 이벤트 | 폭염 침수 정전 폭풍 관측 선택 균열 (방문·열병 삭제. 코드는 아직 진동 누수 신호) | events.md |
 | 힐링 의식 | 차 식사 화분 음악 해먹 고양이 가상세계 | healing.md |
-| 게임 속 XR | VR 헤드셋, AR 렌즈, MR 홀로 테이블, XR 허브 | 03-immersion/xr-devices.md |
+| 게임 속 XR | VR 헤드셋, AR 렌즈, MR 상황판, XR 허브 | 03-immersion/xr-devices.md |
 | 협동 | 크랭크 마주 돌리기, 일으키기, 의식 동참 | 04-coop |
 | 시점 | 1인칭 / 3인칭 | 05-camera-input |
 | 엔딩 5종 | 전환 버팀 정원 침묵 절전 + 디브리프 카드 | endings.md |
-| 스토리 | 벽 글귀 15개, 도윤 일지, 서아 예보, 밤이 | 00-vision/04-story.md |
+| 스토리 | 벽 글귀 15개, 도윤이의 일지, 서아 예보, 밤이 | 00-vision/04-story.md |
 | 주제 | 기후변화(에너지 전환) | 00-vision/05-theme-climate.md |

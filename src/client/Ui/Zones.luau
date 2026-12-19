@@ -17,7 +17,7 @@ Zones.CENTER_W = 396
 Zones.DESIGN_W = math.max(Zones.LEFT, Zones.RIGHT) * 2 + Zones.CENTER_W -- 1116
 Zones.COMPACT_W = 620
 local DESIGN_H = 540
-local COMPACT_DESIGN_W = 500
+local COMPACT_DESIGN_W = Zones.LEFT + Zones.RIGHT -- 시간 표시 아래에 상태 카드와 말풍선을 나란히 둔다.
 
 function Zones.viewport(): Vector2
 	local cam = Workspace.CurrentCamera
@@ -76,6 +76,28 @@ function Zones.fit(target: Instance)
 	scale.Parent = target
 	Zones.onResize(function(vp)
 		scale.Scale = hudFactor(vp)
+	end)
+end
+
+-- 왼쪽 상태 카드는 Roblox 버튼 아래에 둔다. 시간과 말풍선은 빈 상단 공간을 쓴다.
+function Zones.fitTop(gui: ScreenGui, align: "center" | "right")
+	local scale = Instance.new("UIScale")
+	scale.Name = "Fit"
+	scale.Parent = gui
+	local function layout(vp: Vector2)
+		local factor = hudFactor(vp)
+		scale.Scale = factor
+		local bar = GuiService.TopbarInset
+		local width = (if align == "center" then Zones.CENTER_W else Zones.SPEECH_W) * factor
+		local left = if align == "center" then (vp.X - width) / 2 else vp.X - Zones.SPEECH_MARGIN * factor - width
+		local fits = vp.X >= Zones.COMPACT_W
+			and left >= bar.Min.X + 6
+			and (bar.Width <= 0 or left + width <= bar.Max.X)
+		gui.ScreenInsets = if fits then Enum.ScreenInsets.DeviceSafeInsets else Enum.ScreenInsets.CoreUISafeInsets
+	end
+	Zones.onResize(layout)
+	GuiService:GetPropertyChangedSignal("TopbarInset"):Connect(function()
+		layout(Zones.viewport())
 	end)
 end
 

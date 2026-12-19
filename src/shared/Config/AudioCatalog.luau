@@ -1,5 +1,5 @@
 --!strict
--- 키 -> rbxassetid. 전부 tools/sound_synth.py(+ sound_synth_extra.py)로 합성해 올린 자작 소리다.
+-- 키 -> rbxassetid. 전부 tools/sound_synth.py 계열로 합성해 올린 자작 소리다.
 -- 비어 있으면 해당 소리는 무음(오류 없음). 출처는 PRD/07-art/audio-sources.md.
 return {
 	LampHum = "rbxassetid://89062957209966",
@@ -43,4 +43,18 @@ return {
 	PageTurn = "rbxassetid://122763983367302",
 	EndGood = "rbxassetid://81734994748180",
 	EndSilence = "rbxassetid://72256354859255",
+	Hearth = "rbxassetid://88972599787046",
+	Clockwork = "rbxassetid://97245596541011",
+	Duct = "rbxassetid://93848357693318",
+	PressureLeak = "rbxassetid://116286730550938",
+	Inrush = "rbxassetid://111788776287973",
+	TeaPour = "rbxassetid://98917940418953",
+	Fracture = "rbxassetid://117086185180048",
+	VentLatch = "rbxassetid://79129215683263",
+	Ignition = "rbxassetid://122473546154948",
+	CoastDown = "rbxassetid://79862102911383",
+	Brake = "rbxassetid://135819956888305",
+	Collapse = "rbxassetid://136698295221694",
+	Pulse = "rbxassetid://72752704221760",
+	Breath = "rbxassetid://76079063187482",
 }

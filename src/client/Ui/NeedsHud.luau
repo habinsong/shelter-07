@@ -3,9 +3,12 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
+local Shortage = require(ReplicatedStorage.Shared.Config.Balance).Shortage
 local Type = require(ReplicatedStorage.Shared.Config.Typography)
 local Cartoon = require(script.Parent.Cartoon)
 local Icons = require(script.Parent.Icons)
+local Settings = require(script.Parent.Parent.Senses.Settings)
+local SettingsPanel = require(script.Parent.SettingsPanel)
 local Root = require(script.Parent.Root)
 local Zones = require(script.Parent.Zones)
 local C = Cartoon.color
@@ -125,7 +128,10 @@ function NeedsHud.start()
 		}
 	end
 
-	local collapsed = Zones.isCompact()
+	local collapsed = false
+	Zones.onResize(function(vp)
+		panel.Position = UDim2.fromOffset(12, if vp.X < Zones.COMPACT_W then 82 else 10)
+	end)
 	local function syncAlertBorder()
 		local anyLow = false
 		for _, e in rows do
@@ -138,9 +144,22 @@ function NeedsHud.start()
 	end
 
 	local toggle: TextButton
+	local setup = Cartoon.button(
+		panel,
+		"설정",
+		C.paperDim,
+		UDim2.fromOffset(44, 26),
+		UDim2.fromOffset(WIDTH - 54, 6),
+		SettingsPanel.toggle
+	)
+	setup.TextSize = 13
+	setup.ZIndex = 3
 	local function applyState(instant: boolean)
 		toggle.Text = if collapsed then ">" else "<"
-		local targetSize = if collapsed then UDim2.fromOffset(CLOSED_W, CLOSED_H) else UDim2.fromOffset(WIDTH, expandedH)
+		setup.Visible = not collapsed
+		local targetSize = if collapsed
+			then UDim2.fromOffset(CLOSED_W, CLOSED_H)
+			else UDim2.fromOffset(WIDTH, expandedH)
 		if instant then
 			panel.Size = targetSize
 			title.Visible = not collapsed
@@ -164,17 +183,10 @@ function NeedsHud.start()
 		syncAlertBorder()
 	end
 
-	toggle = Cartoon.button(
-		panel,
-		"<",
-		C.paperDim,
-		UDim2.fromOffset(26, 26),
-		UDim2.fromOffset(10, 6),
-		function()
-			collapsed = not collapsed
-			applyState(false)
-		end
-	)
+	toggle = Cartoon.button(panel, "<", C.paperDim, UDim2.fromOffset(26, 26), UDim2.fromOffset(10, 6), function()
+		collapsed = not collapsed
+		applyState(false)
+	end)
 	toggle.TextSize = 18
 	toggle.ZIndex = 3
 	applyState(true)
@@ -182,7 +194,12 @@ function NeedsHud.start()
 	local function apply(key: string, v: number, color: Color3)
 		local e = rows[key]
 		TweenService:Create(e.fill, TweenInfo.new(0.2), { Size = UDim2.fromScale(math.clamp(v / 100, 0, 1), 1) }):Play()
-		e.value.Text = tostring(math.floor(v + 0.5))
+		-- 체력 피해가 시작된 수치가 반올림으로 20으로 보이지 않게 한다.
+		local rounded = math.floor(v + 0.5)
+		if Shortage.needs[key] and v < Shortage.threshold then
+			rounded = math.min(rounded, Shortage.threshold - 1)
+		end
+		e.value.Text = if key ~= "Carbon" and v > 0 and v < 0.5 then "<1" else tostring(rounded)
 		e.low = if key == "Carbon" then v > 100 - LOW else v < LOW
 		e.fill.BackgroundColor3 = if e.low then C.red else color
 		e.value.TextColor3 = if e.low then C.red else C.ink
@@ -205,15 +222,15 @@ function NeedsHud.start()
 		end
 		local t = os.clock()
 		for _, e in rows do
-			local x = if e.low then math.sin(t * 40) * 2 else 0
+			local x = if e.low then math.sin(t * 40) * 2 * Settings.shake else 0
 			e.frame.Position = UDim2.fromOffset(e.base.X + x, e.base.Y)
 		end
 	end)
 
 	local function sync()
 		local active = state:GetAttribute("RunActive") == true
-		if active and not panel.Visible and Zones.isCompact() then
-			collapsed = true
+		if active and not panel.Visible then
+			collapsed = false
 			applyState(true)
 		end
 		panel.Visible = active

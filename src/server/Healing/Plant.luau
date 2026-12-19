@@ -9,27 +9,24 @@ local RitualBase = require(script.Parent.RitualBase)
 local B = Ctx.Balance.Ritual.Plant
 
 local Plant = {}
-local model: Model
+local tree: Model
 local lastGrown = 0
-local POS = Vector3.new(-8, 0, 12)
-
--- 화분 모델은 자람 단계 메시 3개를 가졌다. 5단계를 3개에 나눠 보인다.
-local function meshStage(stage: number): number
-	return if stage <= 0 then 0 else math.ceil(stage * 3 / 5)
-end
+local POS = Vector3.new(4.5, 0, 11.6)
 
 local function render()
-	local shown = meshStage(State.get("PlantStage") or 0)
-	for _, d in model:GetChildren() do
-		local n = tonumber(string.match(d.Name, "^Plant(%d)_"))
-		if n and d:IsA("BasePart") then
-			d.Transparency = if n == shown then 0 else 1
-		end
-	end
+	local growth = math.clamp((State.get("PlantStage") or 0) / Ctx.Balance.PlantStages, 0, 1)
+	tree:ScaleTo(0.13 + 0.04 * growth)
 end
 
 function Plant.build(parent: Model)
-	model = Models.spawn(parent, "Plant", CFrame.new(POS))
+	local model = Models.spawn(parent, "Plant", CFrame.new(POS))
+	for _, part in model:GetChildren() do
+		if part:IsA("MeshPart") and part.Name:match("^Plant%d_") then
+			part:Destroy()
+		end
+	end
+	local soil = Models.mesh(model, "Plant_Soil")
+	tree = Models.spawn(model, "TreeBroad", soil.CFrame * CFrame.new(0, soil.Size.Y / 2 - 0.04, 0))
 	Models.hitbox(parent.Collision, "PlantHit", Vector3.new(2.2, 1.4, 2.2), CFrame.new(POS + Vector3.new(0, 0.7, 0)))
 	local pot = Models.mesh(model, "Plant_Pot")
 	State.set("PlantStage", 0)

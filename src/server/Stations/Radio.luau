@@ -3,9 +3,11 @@
 local Ctx = require(script.Parent.Parent.Core.Context)
 local Cues = require(script.Parent.Parent.Core.Cues)
 local State = require(script.Parent.Parent.Needs.State)
+local ShelterNeeds = require(script.Parent.Parent.Needs.ShelterNeeds)
 local PlayerNeeds = require(script.Parent.Parent.Needs.PlayerNeeds)
 local Build = require(script.Parent.Parent.World.Build)
 local Models = require(script.Parent.Parent.World.Models)
+local Chairs = require(script.Parent.Parent.World.Chairs)
 local Layout = require(script.Parent.Parent.World.Layout)
 local SoundLoops = require(script.Parent.Parent.World.SoundLoops)
 local StationBase = require(script.Parent.StationBase)
@@ -57,10 +59,20 @@ function Radio.build(parent: Model)
 	Models.spawn(m, "RadioShelf", Layout.at("Comms", 10.55, 0, 0) * east)
 	Models.hitbox(parent.Collision, "RadioShelfHit", Vector3.new(2.8, 2.4, 5.1), Layout.at("Comms", 10.55, 1.2, 0))
 	-- 통신 데스크: 남쪽 벽에 붙이고 의자는 북쪽에서 책상을 본다.
-	Models.spawn(m, "CommsDesk", Layout.at("Comms", -3, 0, 8.6))
+	local desk = Models.spawn(m, "CommsDesk", Layout.at("Comms", -3, 0, 8.6))
+	local mic = Models.mesh(desk, "CommsDesk_MicHead")
+	StationBase.attach(mic, {
+		action = "지원 요청",
+		hold = 2,
+		enabled = ShelterNeeds.canRequestAid,
+		onTrigger = function()
+			if ShelterNeeds.requestAid() then
+				Cues.all("Lock", mic.Position)
+			end
+		end,
+	})
 	Models.hitbox(parent.Collision, "CommsDeskHit", Vector3.new(7.05, 2.9, 2.8), Layout.at("Comms", -3, 1.45, 8.6))
-	Models.spawn(m, "VrChair", Layout.at("Comms", -3, 0, 6.0) * CFrame.Angles(0, math.pi, 0))
-	Models.hitbox(parent.Collision, "CommsChairHit", Vector3.new(3.4, 3.2, 3.0), Layout.at("Comms", -3, 1.6, 6.0))
+	Chairs.place(m, parent.Collision, "CommsChairHit", Layout.at("Comms", -3, 0, 6) * CFrame.Angles(0, math.pi, 0))
 	local set = Models.spawn(m, "Radio", Layout.at("Comms", 10.5, 2.4, 0) * east, { name = "Set" })
 	body = Models.mesh(set, "Radio_RadioBody")
 	StationBase.attach(body, {

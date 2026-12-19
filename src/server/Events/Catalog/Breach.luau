@@ -16,8 +16,8 @@ local MAX_LEAK = 26
 local SEALED = 12
 
 local SIDES = {
-	West = { need = "Air", rate = 0.8, room = "Machine", at = Vector3.new(0, 4.5, -9.3) },
-	East = { need = "Warmth", rate = 0.7, room = "Kitchen", at = Vector3.new(0, 4.5, -11.3) },
+	West = { need = "Air", rate = 0.8, room = "Machine", at = Vector3.new(0, 4.5, -8.7) },
+	East = { need = "Warmth", rate = 0.7, room = "Kitchen", at = Vector3.new(0, 4.5, -11.9) },
 }
 local ORDER = { "West", "East" }
 
@@ -32,16 +32,31 @@ return {
 				Transparency = 1,
 				CanCollide = false,
 			})
+		src.CanQuery = false
+		src.CanTouch = false
+		src:SetAttribute("ArKind", "Breach")
+		src:AddTag("ArTag")
+		-- 두 방 모두 북벽이다. 한 점에서 실내(+Z)로 뿜어져 나오다가 흩어진다.
+		local nozzle = Instance.new("Attachment")
+		nozzle.Parent = src
 		local steam = Instance.new("ParticleEmitter")
-		steam.Rate = 22
-		steam.Lifetime = NumberRange.new(1.2, 1.8)
-		steam.Speed = NumberRange.new(8, 12)
-		steam.EmissionDirection = Enum.NormalId.Front
-		steam.Size = NumberSequence.new(0.5, 1.6)
+		steam.Name = "PressureJet"
+		steam.Texture = "rbxasset://textures/particles/smoke_main.dds"
+		steam.Rate = 38
+		steam.Lifetime = NumberRange.new(0.7, 1)
+		steam.Speed = NumberRange.new(8, 11)
+		steam.Drag = 2.5
+		steam.EmissionDirection = Enum.NormalId.Back
+		steam.SpreadAngle = Vector2.new(12, 12)
+		steam.Acceleration = Vector3.new(0, 3, 0)
+		steam.Rotation = NumberRange.new(0, 360)
+		steam.RotSpeed = NumberRange.new(-80, 80)
+		steam.Size = NumberSequence.new(0.38, 2.4)
 		steam.Color = ColorSequence.new(P.Fluorescent)
-		steam.Transparency = NumberSequence.new(0.35, 1)
-		steam.Parent = src
-		SoundLoops.add(src, "Wind")
+		steam.Transparency = NumberSequence.new(0.18, 1)
+		steam.LightInfluence = 0.15
+		steam.Parent = nozzle
+		SoundLoops.add(src, "PressureLeak")
 
 		local sealed = false
 		local stop = Bulkhead.Pulled:Connect(function(s: string)
@@ -50,8 +65,9 @@ return {
 			end
 		end)
 		State.set("Breach", side)
+		Bulkhead.markLever(side, true)
 		ShelterNeeds.setExtraDrain(cfg.need, cfg.rate * PlayerNeeds.eventScale(), "Breach")
-		Cues.all("Gust")
+		Cues.all("Fracture", src.Position)
 
 		local t = 0
 		while not sealed and t < MAX_LEAK and State.get("RunActive") do
@@ -59,9 +75,12 @@ return {
 			t += 0.5
 		end
 		stop()
+		Bulkhead.markLever(side, false)
 		ShelterNeeds.setExtraDrain(cfg.need, 0, "Breach")
 		State.set("Breach", "")
 		steam.Enabled = false
+		src:RemoveTag("ArTag")
+		SoundLoops.remove(src)
 		if sealed and State.get("RunActive") then
 			Bulkhead.lower(side)
 			local w = 0

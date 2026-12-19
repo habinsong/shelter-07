@@ -17,6 +17,8 @@ local diesel, flooded, storm, braked = false, false, false, false
 local solarBuilt, turbineBuilt, turbineBroken = 0, false, false
 local cleanPower, dirtyPower = 0, 0
 local dieselToday = false
+-- 지금 전기원별 초당 발전량(AR 렌즈와 홀로 테이블 표시용)
+local output = { Diesel = 0, Solar = 0, Turbine = 0 }
 
 local function publishTransition()
 	local built = solarBuilt + (if turbineBuilt then 1 else 0)
@@ -31,11 +33,13 @@ function Energy.reset()
 	solarBuilt, turbineBuilt, turbineBroken = 0, false, false
 	cleanPower, dirtyPower = 0, 0
 	dieselToday = false
+	output.Diesel, output.Solar, output.Turbine = 0, 0, 0
 	State.set("Carbon", 0)
 	State.set("Diesel", false)
 	State.set("SolarBuilt", 0)
 	State.set("TurbineBuilt", false)
 	State.set("TurbineBroken", false)
+	State.set("TurbineBraked", false)
 	State.set("Storm", false)
 	State.set("Wind", 0.65)
 	State.set("DieselFreeDays", 0)
@@ -46,12 +50,24 @@ function Energy.wind(): number
 	return 0.65 + 0.35 * math.sin(os.clock() / 17)
 end
 
+function Energy.sunlight(phase: string): number
+	return (SUN[phase] or 0) * (if storm then C.Solar.stormMult else 1)
+end
+
 function Energy.carbon(): number
 	return State.get("Carbon") or 0
 end
 
-function Energy.addCarbon(amount: number)
-	State.set("Carbon", math.clamp(Energy.carbon() + amount, 0, 100))
+-- 선택 장면에서 디젤을 태운 만큼. 스위치로 켠 것과 똑같이 디젤 전력과 디젤을 쓴 날로 센다.
+function Energy.burnDiesel(power: number, carbon: number)
+	dirtyPower += power
+	dieselToday = true
+	State.set("Carbon", math.clamp(Energy.carbon() + carbon, 0, 100))
+	publishTransition()
+end
+
+function Energy.output(name: string): number
+	return (output :: any)[name] or 0
 end
 
 function Energy.diesel(): boolean
@@ -111,7 +127,9 @@ function Energy.setStorm(on: boolean)
 	storm = on
 	State.set("Storm", on)
 	if on then
+		-- 같은 날 두 번째 폭풍이면 제동 표시가 남아 있어 다시 멈출 수 없었다.
 		braked = false
+		State.set("TurbineBraked", false)
 	elseif turbineBuilt and not braked then
 		turbineBroken = true
 		State.set("TurbineBroken", true)
@@ -151,15 +169,15 @@ function Energy.dayEnded()
 	State.set("TurbineBraked", false)
 end
 
-function Energy.step(dt: number, phase: string, totalDays: number)
-	local gen = 0
+-- 이번 틱의 발전량. 소비와 합산한 잔량만 ShelterNeeds가 기록한다.
+function Energy.step(dt: number, phase: string, totalDays: number): number
+	output.Diesel, output.Solar, output.Turbine = 0, 0, 0
 	if diesel then
 		if flooded or ShelterNeeds.get("Power") >= C.Diesel.autoOff then
 			Energy.setDiesel(false)
 		else
-			local out = C.Diesel.power * dt
-			gen += out
-			dirtyPower += out
+			output.Diesel = C.Diesel.power
+			dirtyPower += output.Diesel * dt
 			dieselToday = true
 			local mult = if totalDays <= Balance.ShortDays then C.shortRunCarbonMult else 1
 			State.set("Carbon", math.min(100, Energy.carbon() + C.Diesel.carbon * mult * dt))
@@ -169,22 +187,17 @@ function Energy.step(dt: number, phase: string, totalDays: number)
 		end
 	end
 	if solarBuilt > 0 then
-		local sun = SUN[phase] or 0
-		local out = C.Solar.power * solarBuilt * sun * (if storm then C.Solar.stormMult else 1) * dt
-		gen += out
-		cleanPower += out
+		output.Solar = C.Solar.power * solarBuilt * Energy.sunlight(phase)
 	end
 	local wind = Energy.wind()
 	State.set("Wind", wind)
 	if turbineBuilt and not turbineBroken and not (storm and braked) then
-		local out = C.Turbine.power * wind * dt
-		gen += out
-		cleanPower += out
+		output.Turbine = C.Turbine.power * wind
 	end
-	if gen > 0 then
-		ShelterNeeds.add("Power", gen)
-	end
+	local clean = (output.Solar + output.Turbine) * dt
+	cleanPower += clean
 	publishTransition()
+	return clean + output.Diesel * dt
 end
 
 return Energy

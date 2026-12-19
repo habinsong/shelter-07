@@ -37,6 +37,7 @@ local DEMO_ME = {
 	Health = 100,
 	Calm = 65,
 	InParty = true,
+	InRun = true,
 	IsHost = true,
 	LookFace = 1,
 	LookSkin = 1,
@@ -51,7 +52,7 @@ local DEMO_PARTY = {
 	members = {
 		{ id = 1, name = "하빈", ready = true, host = true, spec = "Fix" },
 		{ id = 2, name = "서아", ready = true, host = false, spec = "Cook" },
-		{ id = 3, name = "도윤", ready = false, host = false, spec = "Care" },
+		{ id = 3, name = "도윤이", ready = false, host = false, spec = "Care" },
 	},
 }
 
@@ -153,8 +154,18 @@ local function run(): string
 		require(ui.Objective).start()
 		local Speech = require(ui.Speech)
 		Speech.start()
-		Speech.say("doyun", "1일차 첫날", "기계실 디젤은 스위치만 올리면 전력이 바로 차. 대신 매연 냄새가 방 안에 금방 퍼져.", 999)
-		Speech.say("seoa", "관측소 07", "정오쯤 기온이 확 오를 거야. 바깥 열기가 심상치 않아.", 999)
+		Speech.say(
+			"doyun",
+			"1일차 첫날",
+			"기계실 디젤은 스위치만 올리면 전력이 바로 차. 대신 매연 냄새가 방 안에 금방 퍼져.",
+			999
+		)
+		Speech.say(
+			"seoa",
+			"관측소 07",
+			"정오쯤 기온이 확 오를 거야. 바깥 열기가 심상치 않아.",
+			999
+		)
 		-- 시작 전에 넣어 둔 값은 변경 신호가 없으니 한 번 바꿨다가 되돌려 화면을 갱신시킨다.
 		for k, v in DEMO_STATE do
 			state:SetAttribute(k, nil)
@@ -187,7 +198,10 @@ local function run(): string
 		})
 		task.wait(0.8)
 		snap("Choice", "Choice_Open", report)
-		fire("ChoiceClose", "발전기가 힘차게 돌며 전력이 차올랐어. 대신 환기구로 매연이 번졌어.")
+		fire(
+			"ChoiceClose",
+			"발전기가 힘차게 돌며 전력이 차올랐어. 대신 환기구로 매연이 번졌어."
+		)
 		task.wait(0.6)
 		snap("Choice", "Choice_Result", report)
 		dropLive({ "Choice" })
@@ -223,6 +237,15 @@ local function run(): string
 		task.wait(0.8)
 		snap("Debrief", nil, report)
 		dropLive({ "Debrief" })
+	end)
+
+	scene(report, "SettingsPanel", function()
+		local SettingsPanel = require(ui.SettingsPanel)
+		SettingsPanel.start()
+		SettingsPanel.toggle()
+		task.wait(0.3)
+		snap("SettingsPanel", nil, report)
+		dropLive({ "SettingsPanel" })
 	end)
 
 	scene(report, "StoryCard", function()

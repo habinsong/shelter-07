@@ -20,6 +20,7 @@ local Vr = require(script.Parent.Parent.Xr.VrService)
 local Clock = require(script.Parent.Parent.World.Clock)
 local LampRig = require(script.Parent.Parent.World.LampRig)
 local StoryBoard = require(script.Parent.Parent.World.StoryBoard)
+local MessTable = require(script.Parent.Parent.World.MessTable)
 local Bulkhead = require(script.Parent.Parent.World.Bulkhead)
 local Balance = Ctx.Balance
 
@@ -55,6 +56,10 @@ function RunController.init()
 			State.set("DayLen", DayClock.length())
 			State.set("DayStartAt", workspace:GetServerTimeNow())
 			ShelterNeeds.dailyFood(#PlayerNeeds.participants())
+			MessTable.recordDay(day, ShelterNeeds.get("Food"))
+			if not State.get("RunActive") then
+				return
+			end
 			StoryBoard.set(day, totalDays)
 			for _, side in Bulkhead.setDay(day) do
 				noticeRemote:FireAllClients("Unlock" .. side)
@@ -71,10 +76,18 @@ function RunController.init()
 		if not State.get("RunActive") then
 			return
 		end
-		local crisis = ShelterNeeds.step(dt, #PlayerNeeds.participants())
-		PlayerNeeds.step(dt, LampRig.isDark(), #crisis)
-		Energy.step(dt, State.get("Phase") or "Day", totalDays)
-		Clock.update(t / DayClock.length())
+		local generatedPower = Energy.step(dt, State.get("Phase") or "Day", totalDays)
+		if not State.get("RunActive") then
+			return
+		end
+		ShelterNeeds.step(dt, #PlayerNeeds.participants(), generatedPower)
+		if not State.get("RunActive") then
+			return
+		end
+		PlayerNeeds.step(dt, LampRig.isDark())
+		if State.get("RunActive") then
+			Clock.update(t / DayClock.length())
+		end
 	end)
 
 	DayClock.DayEnded:Connect(function()
@@ -85,11 +98,14 @@ function RunController.init()
 		Energy.dayEnded()
 	end)
 
-	PlayerNeeds.Downed:Connect(function(p: Player)
-		Vr.eject(p)
+	ShelterNeeds.Crisis:Connect(function()
+		RunController.finish("Silence")
 	end)
 
-	PlayerNeeds.AllDowned:Connect(function()
+	PlayerNeeds.Depleted:Connect(function(p: Player, key: string)
+		if key == "Health" and p.Character then
+			Cues.all("Collapse", p.Character:GetPivot().Position)
+		end
 		RunController.finish("Silence")
 	end)
 
@@ -101,6 +117,7 @@ function RunController.init()
 				EventDirector.stop()
 				Ar.resetAll()
 				ShelterNeeds.clearExtraDrains()
+				Energy.setDiesel(false)
 				State.set("RunActive", false)
 				RunController.toLobby()
 			end
@@ -116,7 +133,7 @@ local function pickEnding(): string
 		return "Garden"
 	elseif (State.get("Transition") or 0) >= c.transitionNeed then
 		return "Transition"
-	elseif (State.get("DieselFreeDays") or 0) >= c.frugalDays then
+	elseif (State.get("DieselFreeDays") or 0) >= math.ceil(totalDays * c.frugalShare) then
 		return "Frugal"
 	end
 	return "Endure"
@@ -160,6 +177,7 @@ function RunController.finish(ending: string)
 	if not State.get("RunActive") then
 		return
 	end
+	State.set("RunActive", false)
 	DayClock.stop()
 	EventDirector.stop()
 	Vr.ejectAll()
@@ -167,13 +185,13 @@ function RunController.finish(ending: string)
 	for _, p in Players:GetPlayers() do
 		p:SetAttribute("InRun", false)
 	end
-	State.set("RunActive", false)
 	State.set("Phase", "Ended")
 	State.set("Blackout", false)
 	State.set("Heat", false)
 	State.set("Breach", "")
 	State.set("Storm", false)
 	Radio.close()
+	Energy.setDiesel(false)
 	Bulkhead.raise("West")
 	Bulkhead.raise("East")
 	ShelterNeeds.clearExtraDrains()

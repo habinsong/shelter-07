@@ -2,10 +2,10 @@
 -- 선택 카드: 화면 하단 중앙에 두 갈래 선택지가 뜬다. 키캡(1·2)으로 단축키를 바로 보여 준다.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
-local UserInputService = game:GetService("UserInputService")
 local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
 local Type = require(ReplicatedStorage.Shared.Config.Typography)
 local Audio = require(script.Parent.Parent.Senses.Audio)
+local Actions = require(script.Parent.Parent.Input.Actions)
 local Cartoon = require(script.Parent.Cartoon)
 local Root = require(script.Parent.Root)
 local Zones = require(script.Parent.Zones)
@@ -18,6 +18,7 @@ type Offer = { title: string, body: string, a: string, b: string, seconds: numbe
 local W, H = 500, 212
 local RESULT_SECONDS = 4
 local RESULT_H = 112
+local KEYCAPS = { Keyboard = { "1", "2" }, Gamepad = { "←", "→" } }
 
 function Choice.start()
 	local gui = Instance.new("ScreenGui")
@@ -30,7 +31,8 @@ function Choice.start()
 	local card: Frame? = nil
 	local buttons: { TextButton } = {}
 	local vote: (number) -> () = function() end
-	local isTouch = UserInputService.TouchEnabled
+	local input = Actions.context("ChoiceInput", true)
+	input.Enabled = false
 
 	local function close(silent: boolean?)
 		local hadCard = card ~= nil
@@ -40,6 +42,7 @@ function Choice.start()
 		end
 		buttons = {}
 		vote = function() end
+		input.Enabled = false
 		if hadCard and not silent then
 			Audio.play2D("Ready", 0.5)
 		end
@@ -83,8 +86,11 @@ function Choice.start()
 			end
 			Remotes.get("ChoiceVote"):FireServer(i)
 			vote = function() end
+			input.Enabled = false
 		end
 		vote = pick
+		input.Enabled = true
+		local caps = (KEYCAPS :: any)[Actions.device()]
 
 		local labels = { offer.a, offer.b }
 		local btnW = (W - 40 - 12) // 2
@@ -102,13 +108,13 @@ function Choice.start()
 			)
 			local lbl = Cartoon.text(btn, labels[i], 16, Color3.new(1, 1, 1))
 			lbl.TextWrapped = true
-			if isTouch then
+			if not caps then
 				lbl.Position = UDim2.fromOffset(10, 0)
 				lbl.Size = UDim2.new(1, -20, 1, 0)
 				lbl.TextXAlignment = Enum.TextXAlignment.Center
 			else
 				local key = Cartoon.box(btn, UDim2.fromOffset(26, 26), UDim2.fromOffset(10, 11), C.paper, 6, 0)
-				local kt = Cartoon.text(key, tostring(i), 15, C.ink)
+				local kt = Cartoon.text(key, caps[i], 15, C.ink)
 				kt.Size = UDim2.fromScale(1, 1)
 				lbl.Position = UDim2.fromOffset(44, 0)
 				lbl.Size = UDim2.new(1, -52, 1, 0)
@@ -153,6 +159,7 @@ function Choice.start()
 		end
 		buttons = {}
 		vote = function() end
+		input.Enabled = false
 		Audio.play2D("Ready", 0.5)
 
 		TweenService:Create(f, TweenInfo.new(0.22), {
@@ -174,7 +181,8 @@ function Choice.start()
 
 		task.delay(RESULT_SECONDS, function()
 			if card == f then
-				local out = TweenService:Create(f, TweenInfo.new(0.24), { Position = UDim2.new(0.5, 0, 1, RESULT_H + 20) })
+				local out =
+					TweenService:Create(f, TweenInfo.new(0.24), { Position = UDim2.new(0.5, 0, 1, RESULT_H + 20) })
 				out:Play()
 				out.Completed:Wait()
 				if card == f then
@@ -184,15 +192,11 @@ function Choice.start()
 		end)
 	end)
 
-	UserInputService.InputBegan:Connect(function(input: InputObject, processed: boolean)
-		if processed then
-			return
-		end
-		if input.KeyCode == Enum.KeyCode.One then
-			vote(1)
-		elseif input.KeyCode == Enum.KeyCode.Two then
-			vote(2)
-		end
+	Actions.bind(input, "VoteA", { Enum.KeyCode.One, Enum.KeyCode.DPadLeft }, function()
+		vote(1)
+	end)
+	Actions.bind(input, "VoteB", { Enum.KeyCode.Two, Enum.KeyCode.DPadRight }, function()
+		vote(2)
 	end)
 
 	local state = ReplicatedStorage:WaitForChild("ShelterState")

@@ -6,8 +6,7 @@ local State = require(script.Parent.State)
 local Balance = Ctx.Balance
 
 local PlayerNeeds = {}
-PlayerNeeds.Downed = Ctx.Signal.new() -- (player)
-PlayerNeeds.AllDowned = Ctx.Signal.new()
+PlayerNeeds.Depleted = Ctx.Signal.new() -- (player, needName)
 
 local function alive(): { Player }
 	local list = {}
@@ -38,30 +37,30 @@ local function setHumanoidFrozen(p: Player, frozen: boolean)
 	end
 end
 
+-- 기절한 채 캐릭터가 새로 생겨도(초기화 등) 걸어 다니지 못하게 다시 묶는다.
+function PlayerNeeds.reapply(p: Player)
+	if p:GetAttribute("Downed") == true then
+		setHumanoidFrozen(p, true)
+	end
+end
+
+local function add(p: Player, key: string, amount: number)
+	if not p:GetAttribute("InRun") or not State.get("RunActive") then
+		return
+	end
+	local value = math.clamp((p:GetAttribute(key) or 0) + amount, 0, 100)
+	p:SetAttribute(key, value)
+	if value == 0 then
+		PlayerNeeds.Depleted:Fire(p, key)
+	end
+end
+
 function PlayerNeeds.addCalm(p: Player, amount: number)
-	p:SetAttribute("Calm", math.clamp((p:GetAttribute("Calm") or 0) + amount, 0, 100))
+	add(p, "Calm", amount)
 end
 
 function PlayerNeeds.addHealth(p: Player, amount: number)
-	if p:GetAttribute("Downed") and amount < 0 then
-		return
-	end
-	local v = math.clamp((p:GetAttribute("Health") or 0) + amount, 0, 100)
-	p:SetAttribute("Health", v)
-	if v <= 0 and not p:GetAttribute("Downed") then
-		p:SetAttribute("Downed", true)
-		setHumanoidFrozen(p, true)
-		PlayerNeeds.Downed:Fire(p)
-		local anyUp = false
-		for _, q in alive() do
-			if not q:GetAttribute("Downed") then
-				anyUp = true
-			end
-		end
-		if not anyUp then
-			PlayerNeeds.AllDowned:Fire()
-		end
-	end
+	add(p, "Health", amount)
 end
 
 function PlayerNeeds.revive(p: Player)
@@ -91,13 +90,22 @@ function PlayerNeeds.eventScale(): number
 	return calm * (1 + Balance.Climate.pressure * (State.get("Carbon") or 0) / 100)
 end
 
-function PlayerNeeds.step(dt: number, dark: boolean, crisisCount: number)
+function PlayerNeeds.step(dt: number, dark: boolean)
 	local drain = if dark then Balance.Player.DarkCalmDrainPerSec else Balance.Player.CalmDrainPerSec
+	local shortage = Balance.Shortage
+	local count = 0
+	for name in shortage.needs do
+		local value = State.get(name)
+		if value ~= nil and value < shortage.threshold then
+			count += 1
+		end
+	end
+	local damage = (shortage.damagePerSec[count] or 0) * dt
 	for _, p in alive() do
 		if not p:GetAttribute("Downed") then
 			PlayerNeeds.addCalm(p, -drain * dt)
-			if crisisCount > 0 then
-				PlayerNeeds.addHealth(p, -Balance.CrisisHealthDrainPerSec * crisisCount * dt)
+			if damage > 0 then
+				PlayerNeeds.addHealth(p, -damage)
 			end
 		end
 	end

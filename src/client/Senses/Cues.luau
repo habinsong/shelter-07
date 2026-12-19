@@ -48,7 +48,10 @@ local H: { [string]: (...any) -> () } = {
 	end,
 	Pour = function(pos)
 		Haptics.play("Hand")
-		sfx("Kettle", pos, 0.7)
+		sfx("Kettle", pos, 0.28)
+		task.delay(1.8, function()
+			sfx("TeaPour", pos, 0.48)
+		end)
 	end,
 	Bowl = function(pos)
 		Haptics.play("Hand")
@@ -56,15 +59,17 @@ local H: { [string]: (...any) -> () } = {
 	end,
 	Grow = function(pos)
 		Haptics.play("Pulse")
-		sfx("Grow", pos, 0.75)
+		sfx("Soil", pos, 0.45)
+		sfx("Grow", pos, 0.55)
 	end,
 	Soil = function(pos)
 		Haptics.play("Tick")
 		sfx("Soil", pos, 0.7)
 	end,
 	Melody = function(pos)
+		-- 마지막 네 음(라·솔·미·도)부터 재생해 끝음의 잔향을 살린다.
+		Audio.playAt("MusicBox", pos, 0.8, false, 1.8)
 		Haptics.play("Sway")
-		sfx("MusicBox", pos, 0.8)
 	end,
 	Sway = function(pos)
 		Haptics.play("Sway")
@@ -89,6 +94,27 @@ local H: { [string]: (...any) -> () } = {
 	ArScan = function(pos)
 		Haptics.play("Tick")
 		sfx("ArScan", pos, 0.6)
+	end,
+	VentLatch = function(pos)
+		Haptics.play("Tick")
+		sfx("VentLatch", pos, 0.65)
+	end,
+	Brake = function(pos)
+		Haptics.play("Tick")
+		sfx("Brake", pos, 0.52)
+	end,
+	Ignition = function(pos)
+		sfx("Ignition", pos, 0.42)
+	end,
+	CoastDown = function(pos)
+		sfx("CoastDown", pos, 0.5)
+	end,
+	Fracture = function(pos)
+		Shake.add(0.004, 0.45, 19)
+		sfx("Fracture", pos, 0.8)
+	end,
+	Collapse = function(pos)
+		sfx("Collapse", pos, 0.75)
 	end,
 	Patch = function(pos)
 		Haptics.play("Tick")

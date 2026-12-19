@@ -1,6 +1,6 @@
 --!strict
 -- 말풍선 대화. 오른쪽 위에 쌓이고 시간이 지나면 사라진다.
--- 인물: seoa(관측소 07 서아), doyun(도윤의 일지), bami(고양이 밤이).
+-- 인물: seoa(관측소 07 서아), doyun(도윤이의 일지), bami(고양이 밤이).
 local RunService = game:GetService("RunService")
 local TweenService = game:GetService("TweenService")
 local Type = require(game:GetService("ReplicatedStorage").Shared.Config.Typography)
@@ -12,7 +12,7 @@ local C = Cartoon.color
 
 local Speech = {}
 
-local NAMES = { seoa = "서아", doyun = "도윤", bami = "밤이" }
+local NAMES = { seoa = "서아", doyun = "도윤이", bami = "밤이" }
 local TAGS: { [string]: Color3 } = { seoa = C.water, doyun = C.warmth, bami = C.sun }
 local MAX_STACK = 3
 local FACE, FACE_GAP = 56, 10
@@ -27,7 +27,7 @@ function Speech.start()
 	gui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 	gui.DisplayOrder = 5
 	gui.Parent = Root.gui()
-	Zones.fit(gui)
+	Zones.fitTop(gui, "right")
 	stack = Instance.new("Frame")
 	stack.AnchorPoint = Vector2.new(1, 0)
 	stack.Position = UDim2.new(1, -Zones.SPEECH_MARGIN, 0, 10)

@@ -1,7 +1,7 @@
 --!strict
--- 터치 기기용 시점 전환·VR 해제 버튼. 키보드/패드에는 나타나지 않으며 진행 중에만 보인다.
+-- 터치로 조작할 때의 시점 전환·VR 해제 버튼. 키보드나 패드를 쓰면 숨고, 진행 중에만 보인다.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
-local UserInputService = game:GetService("UserInputService")
+local Actions = require(script.Parent.Parent.Input.Actions)
 local Cartoon = require(script.Parent.Cartoon)
 local Root = require(script.Parent.Root)
 local Zones = require(script.Parent.Zones)
@@ -10,9 +10,6 @@ local C = Cartoon.color
 local ViewButton = {}
 
 function ViewButton.start(onPress: () -> (), onCancel: () -> ())
-	if not UserInputService.TouchEnabled then
-		return
-	end
 	local gui = Instance.new("ScreenGui")
 	gui.Name = "TouchButtons"
 	gui.ResetOnSpawn = false
@@ -39,13 +36,14 @@ function ViewButton.start(onPress: () -> (), onCancel: () -> ())
 	end)
 
 	local function sync()
-		local active = state:GetAttribute("RunActive") == true
+		local active = state:GetAttribute("RunActive") == true and Actions.device() == "Touch"
 		local inVr = Root.me():GetAttribute("InVr") == true
 		viewBtn.Visible = active and not inVr
 		cancel.Visible = active and inVr
 	end
 	state:GetAttributeChangedSignal("RunActive"):Connect(sync)
 	Root.me():GetAttributeChangedSignal("InVr"):Connect(sync)
+	Actions.onDevice(sync)
 	sync()
 end
 

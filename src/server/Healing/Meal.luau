@@ -16,7 +16,7 @@ function Meal.build(parent: Model)
 	for i, pos in { { -3.9, -2.6 }, { -3.9, -1.4 }, { 3.9, -2.6 }, { 3.9, -1.4 } } do
 		Models.spawn(parent, "Bowl", CFrame.new(pos[1], 3.75, pos[2]), { name = "Bowl" .. i })
 	end
-	StationBase.attach(tableTop, {
+	local prompt = StationBase.attach(tableTop, {
 		action = "함께 먹기",
 		hold = 2,
 		nightOnly = true,
@@ -31,6 +31,7 @@ function Meal.build(parent: Model)
 			end
 		end,
 	})
+	prompt:AddTag("Ritual_Meal")
 end
 
 return Meal

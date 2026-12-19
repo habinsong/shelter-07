@@ -3,21 +3,30 @@
 local Ctx = require(script.Parent.Parent.Core.Context)
 local Cues = require(script.Parent.Parent.Core.Cues)
 local Energy = require(script.Parent.Parent.Needs.Energy)
+local PlayerNeeds = require(script.Parent.Parent.Needs.PlayerNeeds)
 local ShelterNeeds = require(script.Parent.Parent.Needs.ShelterNeeds)
 local Specialty = require(script.Parent.Parent.Team.Specialty)
 local Models = require(script.Parent.Parent.World.Models)
 local Layout = require(script.Parent.Parent.World.Layout)
+local Stove = require(script.Parent.Parent.World.Stove)
+local State = require(script.Parent.Parent.Needs.State)
 local StationBase = require(script.Parent.StationBase)
 local Balance, P = Ctx.Balance, Ctx.Palette
 
+local SoundLoops = require(script.Parent.Parent.World.SoundLoops)
 local NeedStations = {}
 local marks: { { part: Part, need: string } } = {}
 local lastCrank: { [string]: number } = {}
 
+-- 혼자 하는 판의 보조 배율(PRD 04-coop)
+local function assist(): number
+	return if #PlayerNeeds.participants() == 1 then Balance.SoloBoost else 1
+end
+
 local function boost(need: string, p: Player, spec: string?, pct: number?): number
 	local cfg = Balance.Station[need]
 	local mult = if spec then Specialty.bonus(p, spec, pct or 0.15) else 1
-	return cfg.gain * mult
+	return cfg.gain * mult * assist()
 end
 
 local Z_WEST = CFrame.Angles(0, -math.pi / 2, 0) -- 서쪽 벽: 정면이 +X(방 안쪽)
@@ -27,6 +36,7 @@ local function filter(parent: Model, hit: Model)
 	local m = Models.spawn(parent, "Filter", Layout.at("Machine", -11.9, 0, -5) * Z_WEST, { name = "AirFilter" })
 	Models.hitbox(hit, "AirFilterHit", Vector3.new(2.2, 6, 4.2), Layout.at("Machine", -11.9, 3, -5))
 	local body = Models.mesh(m, "Filter_Body")
+	SoundLoops.add(body, "Duct")
 	StationBase.attach(body, {
 		action = "환기",
 		hold = Balance.Station.Air.hold,
@@ -74,7 +84,7 @@ local function crank(parent: Model, hit: Model)
 				local other = if side[1] == "A" then "B" else "A"
 				local coop = lastCrank[other] and now - lastCrank[other] < cfg.coopWindow
 				lastCrank[side[1]] = now
-				local gain = cfg.gain * Specialty.bonus(p, "Fix", 0.15) * (if coop then cfg.coopMult else 1)
+				local gain = boost("Power", p, "Fix") * (if coop then cfg.coopMult else 1)
 				ShelterNeeds.add("Power", gain)
 				Energy.addCrank(gain)
 				Cues.all("Crank", base.Position, coop)
@@ -88,22 +98,7 @@ local function stove(parent: Model, hit: Model)
 	local m = Models.spawn(parent, "Stove", Layout.at("Kitchen", 8.6, 0, -6) * Z_EAST)
 	Models.hitbox(hit, "StoveHit", Vector3.new(2.6, 3.4, 3.4), Layout.at("Kitchen", 8.7, 1.7, -6))
 	local body = Models.mesh(m, "Stove_Body")
-	local fire = Models.mesh(m, "Stove_Fire")
-	local light = Instance.new("PointLight")
-	light.Color = Color3.fromHex("FF8A3C")
-	light.Range = 12
-	light.Brightness = 1.2
-	light.Parent = fire
-	local em = Instance.new("ParticleEmitter")
-	em.Rate = 10
-	em.Lifetime = NumberRange.new(0.6, 1)
-	em.Speed = NumberRange.new(2, 3)
-	em.EmissionDirection = Enum.NormalId.Top
-	em.Size = NumberSequence.new(0.5, 0)
-	em.Color = ColorSequence.new(Color3.fromHex("FF8A3C"), P.Warn)
-	em.LightEmission = 0.4
-	em.Parent = fire
-	fire:SetAttribute("Warmth", true)
+	NeedStations._fire = Stove.build(m, State.get("Warmth") or Balance.Start.Warmth)
 	StationBase.attach(body, {
 		action = "불 피우기",
 		hold = Balance.Station.Warmth.hold,
@@ -114,7 +109,6 @@ local function stove(parent: Model, hit: Model)
 		end,
 	})
 	table.insert(marks, { part = body, need = "Warmth" })
-	NeedStations._fire = { light = light, em = em }
 end
 
 local function kitchen(parent: Model, hit: Model)
@@ -158,11 +152,8 @@ function NeedStations.update()
 	for _, m in marks do
 		StationBase.arMark(m.part, m.need)
 	end
-	local f = NeedStations._fire
-	if f then
-		local warm: number = require(script.Parent.Parent.Needs.State).get("Warmth") or 0
-		f.em.Rate = if warm > 15 then 8 + warm / 8 else 0
-		f.light.Brightness = if warm > 15 then 1.2 else 0
+	if NeedStations._fire then
+		NeedStations._fire(State.get("Warmth") or 0)
 	end
 end
 

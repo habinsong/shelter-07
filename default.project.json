@@ -1,5 +1,7 @@
 {
   "name": "shelter-07",
+  "servePort": 34873,
+  "servePlaceIds": [132902748364753],
   "tree": {
     "$className": "DataModel",
     "ReplicatedStorage": {
@@ -12,11 +14,24 @@
     },
     "StarterPlayer": {
       "$className": "StarterPlayer",
+      "$properties": {
+        "LoadCharacterAppearance": true,
+        "CharacterUseJumpPower": false,
+        "CharacterJumpHeight": 7.2,
+        "CameraMinZoomDistance": 3,
+        "CameraMaxZoomDistance": 9
+      },
       "StarterPlayerScripts": {
         "$className": "StarterPlayerScripts",
         "Client": { "$path": "src/client" }
       }
     },
-    "Workspace": { "$className": "Workspace", "$properties": { "Gravity": 196.2 } }
+    "Workspace": {
+      "$className": "Workspace",
+      "$properties": {
+        "Gravity": 196.2,
+        "StreamingEnabled": false
+      }
+    }
   }
 }

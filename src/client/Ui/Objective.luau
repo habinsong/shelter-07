@@ -28,7 +28,12 @@ local FADE_IN = 0.25
 local NEEDS = {
 	{ key = "Air", target = "AirFilter", title = "공기 부족", detail = "기계실 환기 필터 가동" },
 	{ key = "Water", target = "WaterPump", title = "식수 부족", detail = "하수처리실 펌프 가동" },
-	{ key = "Power", target = "Generator", title = "전력 부족", detail = "기계실 수동 발전 또는 디젤 가동" },
+	{
+		key = "Power",
+		target = "Generator",
+		title = "전력 부족",
+		detail = "기계실 수동 발전 또는 디젤 가동",
+	},
 	{ key = "Warmth", target = "Stove", title = "온기 저하", detail = "주방 난로 불 지피기" },
 	{ key = "Food", target = "Kitchen", title = "식량 부족", detail = "주방 조리대 요리" },
 }
@@ -48,6 +53,11 @@ local function collect(state: Instance): { Goal }
 	local function push(id: string, urgent: boolean, title: string, detail: string, target: Instance?)
 		table.insert(list, { id = id, urgent = urgent, title = title, detail = detail, target = target })
 	end
+	-- 판 도중에 들어온 사람은 장치를 쓸 수 없으니 할 일 대신 언제 낄 수 있는지 알려 준다.
+	if Root.me():GetAttribute("InRun") ~= true then
+		push("Watch", false, "관전 중", "이번 판이 끝나면 참가 가능", nil)
+		return list
+	end
 
 	if state:GetAttribute("ForecastOpen") == true then
 		push("Forecast", true, "라디오 수신", "통신실 주파수 맞추기", shelterPart("Set", true))
@@ -58,11 +68,17 @@ local function collect(state: Instance): { Goal }
 	local breach = state:GetAttribute("Breach")
 	if breach == "West" or breach == "East" then
 		local title = if breach == "West" then "서쪽 공기 누출" else "동쪽 열기 누출"
-		push("Breach:" .. breach, true, title, "허브 문 옆 격벽 봉쇄", shelterPart("BulkheadBox" .. breach, true))
+		push(
+			"Breach:" .. breach,
+			true,
+			title,
+			"허브 문 옆 격벽 봉쇄",
+			shelterPart("BulkheadBox" .. breach, true)
+		)
 	end
 	local flood = shelterPart("Flood", false)
 	if flood then
-		push("Flood", true, "침수 발생", "AR 렌즈로 누수 지점 봉쇄", flood)
+		push("Flood", true, "침수 발생", "누수 지점 봉쇄", flood)
 	end
 	local vent = shelterPart("Vent", false)
 	if vent then
@@ -101,15 +117,35 @@ local function collect(state: Instance): { Goal }
 		if (state:GetAttribute("Day") or 0) >= 3 then
 			if (state:GetAttribute("SolarBuilt") or 0) < 2 then
 				local idx = (state:GetAttribute("SolarBuilt") or 0) + 1
-				push("Solar" .. idx, false, "청정 설비", "해치 태양광 패널 설치", shelterPart("SolarPanel" .. idx, true))
+				push(
+					"Solar" .. idx,
+					false,
+					"청정 설비",
+					"해치 태양광 패널 설치",
+					shelterPart("SolarPanel" .. idx, true)
+				)
 			elseif state:GetAttribute("TurbineBuilt") ~= true then
-				push("TurbineBuild", false, "청정 설비", "해치 풍력 터빈 설치", shelterPart("Turbine", true))
+				push(
+					"TurbineBuild",
+					false,
+					"청정 설비",
+					"해치 풍력 터빈 설치",
+					shelterPart("Turbine", true)
+				)
 			end
 		end
 		if phase == "Dusk" or phase == "Night" then
-			local hp = Root.me():GetAttribute("Health") or 100
-			local restTarget = if typeof(hp) == "number" and hp < 70 then "Hammock" else "TeaSet"
-			push("Rest", false, "휴식 시간", "차와 식사, 해먹으로 평온 회복", shelterPart(restTarget, true))
+			local me = Root.me()
+			local day = state:GetAttribute("Day")
+			local hp = me:GetAttribute("Health") or 100
+			local restTarget = if typeof(hp) == "number" and hp < 70 then "Hammock"
+				elseif me:GetAttribute("Ritual_Tea") ~= day then "TeaSet"
+				elseif me:GetAttribute("Ritual_Meal") ~= day then "Table"
+				elseif me:GetAttribute("Ritual_Hammock") ~= day then "Hammock"
+				else nil
+			if restTarget then
+				push("Rest", false, "휴식 시간", "차와 식사, 해먹으로 평온 회복", shelterPart(restTarget, true))
+			end
 		end
 	end
 

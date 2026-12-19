@@ -41,7 +41,7 @@ return {
 			hold = 1.5,
 			onTrigger = function()
 				closed = true
-				Cues.all("Patch", vent.Position)
+				Cues.all("VentLatch", vent.Position)
 			end,
 		})
 		ShelterNeeds.setExtraDrain("Warmth", 0.35 * PlayerNeeds.eventScale(), "Storm")

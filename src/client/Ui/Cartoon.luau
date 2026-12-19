@@ -319,7 +319,7 @@ local FACES: { [string]: { skin: Color3, hair: Color3, bg: Color3, extra: string
 	},
 }
 
--- 도형만으로 그린 초상화. 서아(헤드셋), 도윤(작업모), 밤이(뾰족 귀 고양이).
+-- 도형만으로 그린 초상화. 서아(헤드셋), 도윤이(작업모), 밤이(뾰족 귀 고양이).
 function Cartoon.face(parent: Instance, who: string, d: number): Frame
 	local spec = FACES[who] or FACES.seoa
 	local f = Instance.new("Frame")
@@ -370,7 +370,7 @@ function Cartoon.face(parent: Instance, who: string, d: number): Frame
 		dot(f, 0.13, 0.57, d * 0.18, Cartoon.color.sun, true)
 		dot(f, 0.87, 0.57, d * 0.18, Cartoon.color.sun, true)
 	else
-		-- 도윤: 빨간 작업모 챙
+		-- 도윤이: 빨간 작업모 챙
 		rect(f, 0.5, 0.26, d * 0.86, math.max(5, d * 0.1), Cartoon.color.red, 5, 0, true)
 	end
 	return f

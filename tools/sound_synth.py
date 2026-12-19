@@ -31,13 +31,13 @@ def fade(x, ms=8):
     return x
 
 
-def periodic_noise(sec, lo, hi, slope=0.0):
+def periodic_noise(sec, lo, hi, slope=0.0, rng=RNG):
     """주파수 영역에서 만든 잡음: 길이가 정확해 반복해도 이음매가 없다."""
     n = int(SR * sec)
     spec = np.zeros(n // 2 + 1, dtype=complex)
     f = np.fft.rfftfreq(n, 1 / SR)
     band = (f >= lo) & (f <= hi)
-    phase = RNG.uniform(0, 2 * np.pi, band.sum())
+    phase = rng.uniform(0, 2 * np.pi, band.sum())
     mag = np.ones(band.sum())
     if slope:
         mag = (np.maximum(f[band], 1) / max(lo, 1)) ** slope
@@ -261,25 +261,24 @@ SOUNDS = {
 }
 
 from sound_synth_extra import build_extra
+from sound_synth_room import build_room
 
-SOUNDS.update(
-    build_extra(
-        {
-            "SR": SR,
-            "RNG": RNG,
-            "t_axis": t_axis,
-            "env_exp": env_exp,
-            "fade": fade,
-            "periodic_noise": periodic_noise,
-            "lowpass": lowpass,
-            "bandpass": bandpass,
-            "tone": tone,
-            "bell": bell,
-            "place": place,
-            "norm": norm,
-        }
-    )
-)
+api = {
+    "SR": SR,
+    "RNG": RNG,
+    "t_axis": t_axis,
+    "env_exp": env_exp,
+    "fade": fade,
+    "periodic_noise": periodic_noise,
+    "lowpass": lowpass,
+    "bandpass": bandpass,
+    "tone": tone,
+    "bell": bell,
+    "place": place,
+    "norm": norm,
+}
+SOUNDS.update(build_extra(api))
+SOUNDS.update(build_room(api))
 
 if __name__ == "__main__":
     for name, fn in SOUNDS.items():

@@ -10,6 +10,7 @@ local ShelterNeeds = require(script.Parent.Parent.Needs.ShelterNeeds)
 local State = require(script.Parent.Parent.Needs.State)
 local Build = require(script.Parent.Parent.World.Build)
 local Models = require(script.Parent.Parent.World.Models)
+local HatchWorks = require(script.Parent.Parent.World.HatchWorks)
 local Layout = require(script.Parent.Parent.World.Layout)
 local SoundLoops = require(script.Parent.Parent.World.SoundLoops)
 local StationBase = require(script.Parent.StationBase)
@@ -19,7 +20,7 @@ local C = Ctx.Balance.Climate
 local PowerPlant = {}
 
 local FACE_SOUTH = CFrame.Angles(0, math.pi, 0) -- 북쪽 벽에 등을 대고 방 안(+Z)을 본다
-local GHOST = 0.62
+local GHOST = 0.46
 local TURBINE_SPIN = 2.2 -- 바람 1.0일 때 rad/s. 실제 회전은 클라이언트 Senses/Spinner가 적분한다.
 
 type Site = { model: Model, built: boolean }
@@ -35,8 +36,21 @@ local nacelle: MeshPart
 local function setGhost(model: Model, ghost: boolean)
 	for _, d in model:GetDescendants() do
 		if d:IsA("BasePart") then
-			d.Transparency = if ghost then GHOST else 0
+			local preview = d.Name == "Axial_Rotor" or d.Name:match("^PV%d_") and not d.Name:match("_Stand$")
+			d.Transparency = if ghost and preview then GHOST else 0
 		end
+	end
+end
+
+-- AR 렌즈로 볼 때 설비 위에 지금 발전량을 띄운다. 디젤은 탄소가 나오므로 색을 달리한다.
+local function arOutput(part: BasePart, perSec: number, clean: boolean)
+	if perSec > 0 and State.get("RunActive") then
+		part:SetAttribute("ArKind", "Power")
+		part:SetAttribute("ArClean", clean)
+		part:SetAttribute("ArText", ("전력 +%.2f/초"):format(perSec))
+		CollectionService:AddTag(part, "ArTag")
+	else
+		CollectionService:RemoveTag(part, "ArTag")
 	end
 end
 
@@ -74,13 +88,11 @@ local function diesel(parent: Model, hit: Instance)
 	})
 end
 
-local function solarSite(parent: Model, hit: Instance, index: number, x: number, z: number)
-	local origin = Layout.at("Hatch", x, 0, z)
-	local m = Models.spawn(parent, "SolarPanel", origin, { name = "SolarPanel" .. index })
-	Models.hitbox(hit, "SolarHit" .. index, Vector3.new(4.4, 2.8, 3.0), origin * CFrame.new(0, 1.4, 0))
+local function solarSite(m: Model, index: number)
+	local stand = Models.mesh(m, "PV" .. index .. "_Stand")
 	setGhost(m, true)
 	local site: Site = { model = m, built = false }
-	StationBase.attach(Models.mesh(m, "Solar_Stand"), {
+	StationBase.attach(stand, {
 		action = "패널 세우기",
 		object = ("전력 %d"):format(C.Build.powerCost),
 		hold = C.Build.hold,
@@ -94,23 +106,20 @@ local function solarSite(parent: Model, hit: Instance, index: number, x: number,
 			ShelterNeeds.add("Power", -C.Build.powerCost)
 			site.built = true
 			setGhost(m, false)
-			Cues.all("Patch", origin.Position)
+			Cues.all("Patch", stand.Position)
 		end,
 	})
 	table.insert(solar, site)
 end
 
-local function turbineSite(parent: Model, hit: Instance)
-	local origin = Layout.at("Hatch", 6.5, 0, -1)
-	local m = Models.spawn(parent, "Turbine", origin)
-	Models.hitbox(hit, "TurbineBaseHit", Vector3.new(2.4, 0.7, 2.4), origin * CFrame.new(0, 0.35, 0))
-	Models.hitbox(hit, "TurbineTowerHit", Vector3.new(1.0, 6.2, 1.0), origin * CFrame.new(0, 3.6, 0))
+local function turbineSite(m: Model)
+	local button = Models.mesh(m, "Axial_Red")
 	setGhost(m, true)
-	rotor = Models.mesh(m, "Turbine_Rotor")
-	nacelle = Models.mesh(m, "Turbine_Nacelle")
+	rotor = Models.mesh(m, "Axial_Rotor")
+	nacelle = Models.mesh(m, "Axial_Nacelle")
 	local site: Site = { model = m, built = false }
 	turbine = site
-	StationBase.attach(Models.mesh(m, "Turbine_Tower"), {
+	StationBase.attach(button, {
 		action = "터빈 세우기",
 		object = ("전력 %d"):format(C.Build.powerCost),
 		hold = C.Build.hold,
@@ -127,10 +136,10 @@ local function turbineSite(parent: Model, hit: Instance)
 			SoundLoops.add(nacelle, "TurbineLoop")
 			rotor:SetAttribute("SpinRate", 0)
 			CollectionService:AddTag(rotor, "Spinner")
-			Cues.all("Patch", origin.Position)
+			Cues.all("Patch", button.Position)
 		end,
 	})
-	StationBase.attach(nacelle, {
+	StationBase.attach(button, {
 		action = "터빈 멈추기",
 		hold = 1,
 		enabled = function()
@@ -138,10 +147,10 @@ local function turbineSite(parent: Model, hit: Instance)
 		end,
 		onTrigger = function()
 			Energy.brake()
-			Cues.all("Click", origin.Position)
+			Cues.all("Brake", nacelle.Position)
 		end,
 	})
-	StationBase.attach(Models.mesh(m, "Turbine_Base"), {
+	StationBase.attach(button, {
 		action = "터빈 고치기",
 		hold = 3,
 		enabled = function()
@@ -149,7 +158,7 @@ local function turbineSite(parent: Model, hit: Instance)
 		end,
 		onTrigger = function()
 			Energy.repair()
-			Cues.all("Patch", origin.Position)
+			Cues.all("Patch", button.Position)
 		end,
 	})
 end
@@ -158,9 +167,12 @@ function PowerPlant.build(parent: Model)
 	local m = Build.model(parent, "PowerPlant")
 	local hit = parent:FindFirstChild("Collision") :: Model
 	diesel(m, hit)
-	solarSite(m, hit, 1, -6.5, 3.5)
-	solarSite(m, hit, 2, -6.5, -1.5)
-	turbineSite(m, hit)
+	local panels, fan = HatchWorks.build(m, hit)
+	solar = {}
+	for index, panel in panels do
+		solarSite(panel, index)
+	end
+	turbineSite(fan)
 end
 
 -- 새 판이 시작될 때 설비를 모두 청사진으로 되돌린다.
@@ -184,9 +196,19 @@ function PowerPlant.update()
 		return
 	end
 	local on = Energy.diesel()
+	HatchWorks.update()
+	if on ~= dieselSwitch:HasTag("SoundLoop") and State.get("RunActive") then
+		Cues.all(if on then "Ignition" else "CoastDown", dieselSwitch.Position)
+	end
 	dieselSmoke.Rate = if on then 14 else 0
 	dieselPrompt.ActionText = if on then "디젤 끄기" else "디젤 켜기"
 	dieselSwitch.Color = if on then P.Warn else P.Safe
+	arOutput(dieselSwitch, Energy.output("Diesel"), false)
+	arOutput(nacelle, Energy.output("Turbine"), true)
+	for i, s in solar do
+		local share = if s.built then Energy.output("Solar") / Energy.solarBuilt() else 0
+		arOutput(Models.mesh(s.model, "PV" .. i .. "_Stand"), share, true)
+	end
 	if on then
 		SoundLoops.add(dieselSwitch, "DieselLoop")
 	else
@@ -198,6 +220,9 @@ function PowerPlant.update()
 		local gust = if stormy then 2.5 else 1
 		rotor:SetAttribute("SpinRate", if still then 0 else (State.get("Wind") or 0.65) * TURBINE_SPIN * gust)
 		if still then
+			if Energy.turbineBroken() and nacelle:HasTag("SoundLoop") and State.get("RunActive") then
+				Cues.all("Fracture", nacelle.Position)
+			end
 			SoundLoops.remove(nacelle)
 		else
 			SoundLoops.add(nacelle, "TurbineLoop")

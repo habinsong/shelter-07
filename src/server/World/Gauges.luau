@@ -24,6 +24,28 @@ function Gauges.build(parent: Model, z: number)
 		local cx = X[i]
 		local gauge = Models.spawn(m, "Gauge", CFrame.new(cx, 7.2, z) * TURN, { name = name .. "Gauge" })
 		needles[name] = Models.needle(gauge, "Gauge_Needle")
+		for _, value in { 0, 100 } do
+			local x = if value == 0 then -0.94 else 0.94
+			local mark = Build.part(
+				gauge,
+				"Scale" .. value,
+				Vector3.new(0.75, 0.32, 0.015),
+				CFrame.new(cx + x, 6.36, z + 0.237) * TURN,
+				P.Fluorescent,
+				nil,
+				{ CanCollide = false, Transparency = 1 }
+			)
+			mark.CanQuery = false
+			Build.stencil(mark, tostring(value), Enum.NormalId.Front, P.Rubber, 0.28)
+		end
+		-- 탄소의 위험 구간만 오른쪽으로 옮긴다. 바늘 방향은 전 계기 공통이다.
+		if name == "Carbon" then
+			for _, partName in { "Gauge_Ticks", "Gauge_TicksLow" } do
+				local ticks = Models.mesh(gauge, partName)
+				local axis = CFrame.new(cx, 7.2, ticks.Position.Z)
+				ticks.CFrame = axis * CFrame.Angles(0, math.pi, 0) * axis:ToObjectSpace(ticks.CFrame)
+			end
+		end
 		table.insert(faces, Models.mesh(gauge, "Gauge_Face"))
 		local sign = Models.spawn(m, "Sign", CFrame.new(cx, 4.9, z) * TURN, { name = name .. "Sign" })
 		Build.stencil(Models.mesh(sign, "Sign_Plate"), LABELS[name], Enum.NormalId.Front, P.Fluorescent, 0.5)
@@ -36,10 +58,8 @@ function Gauges.update()
 		face.Color = if dark then DIM else P.Fluorescent
 	end
 	for name, setNeedle in needles do
-		local v: number = State.get(name) or 0
-		if name == "Carbon" then
-			v = 100 - v -- 탄소는 높을수록 나쁘다. 다른 계기처럼 빨간 구간(왼쪽)이 나쁜 쪽이 되게 뒤집는다.
-		end
+		local v = math.clamp(State.get(name) or Ctx.Balance.Start[name] or 0, 0, 100)
+		-- Models.needle은 정면 기준 반시계 각도다. 8시 → 12시 → 4시.
 		setNeedle(math.rad(120 - 240 * (v / 100)))
 	end
 end

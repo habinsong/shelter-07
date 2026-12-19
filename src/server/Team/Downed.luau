@@ -13,6 +13,8 @@ local function attach(p: Player, char: Model)
 	if not root then
 		return
 	end
+	char:WaitForChild("Humanoid", 5)
+	PlayerNeeds.reapply(p)
 	local prompt = Instance.new("ProximityPrompt")
 	prompt.ActionText = "일으키기"
 	prompt.HoldDuration = 2
@@ -21,7 +23,12 @@ local function attach(p: Player, char: Model)
 	prompt.Enabled = false
 	prompt.Parent = root
 	prompt.Triggered:Connect(function(helper)
-		if helper ~= p and helper:GetAttribute("InRun") and not helper:GetAttribute("Downed") and p:GetAttribute("Downed") then
+		if
+			helper ~= p
+			and helper:GetAttribute("InRun")
+			and not helper:GetAttribute("Downed")
+			and p:GetAttribute("Downed")
+		then
 			PlayerNeeds.revive(p)
 			if helper:GetAttribute("Specialty") == "Care" then
 				PlayerNeeds.addHealth(p, 15)

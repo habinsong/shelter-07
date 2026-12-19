@@ -4,9 +4,9 @@ return {
 	DayLength = 60,
 	-- 난이도: 은신처 수치 감소 배율과 하루 식량 소모 배율
 	Difficulty = {
-		Easy = { label = "쉬움", drain = 0.7, food = 0.75 },
-		Normal = { label = "보통", drain = 1.0, food = 1.0 },
-		Hard = { label = "어려움", drain = 1.35, food = 1.3 },
+		Easy = { label = "쉬움", drain = 0.7, food = 0.75, aid = 20 },
+		Normal = { label = "보통", drain = 1.0, food = 1.0, aid = 15 },
+		Hard = { label = "어려움", drain = 1.35, food = 1.3, aid = 10 },
 	},
 	DawnEnd = 4,
 	DuskStart = 40,
@@ -18,21 +18,27 @@ return {
 	-- 플레이어 1명당 초당 감소
 	DrainPerPlayer = { Air = 0.30, Water = 0.26 },
 	-- 인원과 무관한 초당 감소
-	DrainFlat = { Power = 0.36, Warmth = 0.30 },
+	DrainFlat = { Power = 0.60, Warmth = 0.30 },
 	FoodPerPlayerPerDay = 12,
 
+	-- 혼자 하는 판은 밤이가 거들어 스테이션 효율이 오른다
+	SoloBoost = 1.2,
 	-- 스테이션 1회 회복량
 	Station = {
 		Air = { gain = 15, hold = 2, cooldown = 6 },
 		Water = { gain = 15, hold = 2, cooldown = 6 },
-		Power = { gain = 13, hold = 3, cooldown = 5, coopMult = 1.8, coopWindow = 3 },
+		Power = { gain = 9, hold = 3, cooldown = 5, coopMult = 1.8, coopWindow = 3 },
 		Warmth = { gain = 15, hold = 2, cooldown = 7 },
 		Food = { gain = 18, hold = 3, cooldown = 10 },
 	},
 
 	Player = { Health = 100, Calm = 70, CalmDrainPerSec = 0.14, DarkCalmDrainPerSec = 0.35 },
-	CrisisSeconds = 20,
-	CrisisHealthDrainPerSec = 1.2,
+	Shortage = {
+		needs = { Air = true, Water = true, Warmth = true, Food = true },
+		threshold = 20,
+		-- 부족한 자원 개수별 초당 총 피해량. 자원마다 따로 부과하지 않는다.
+		damagePerSec = { 0.10, 0.15, 0.18, 0.20 },
+	},
 	DownedReviveHealth = 30,
 
 	-- 의식: 기본 평온 회복량, 동참 창(초)
@@ -70,8 +76,8 @@ return {
 		buildPoints = 20,
 		cleanPoints = 40,
 		transitionNeed = 80,
-		-- 디젤을 쓰지 않은 날이 이만큼 되면 절전 엔딩 후보
-		frugalDays = 5,
+		-- 디젤을 쓰지 않은 날의 비율이 이만큼 되면 절전 엔딩 후보(7일 판 5일, 15일 판 11일)
+		frugalShare = 0.7,
 		-- 탄소가 이 수치 이상이면 바깥 공기가 오염돼 해치를 열 수 없는 봉쇄 엔딩
 		lockedCarbon = 70,
 	},

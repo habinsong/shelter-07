@@ -4,7 +4,7 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Balance = require(ReplicatedStorage.Shared.Config.Balance)
 local Look = require(ReplicatedStorage.Shared.Config.Look)
-local FaceDraw = require(ReplicatedStorage.Shared.Util.FaceDraw)
+local Fitting = require(script.Parent.Fitting)
 local Remotes = require(ReplicatedStorage.Shared.Net.Remotes)
 local Type = require(ReplicatedStorage.Shared.Config.Typography)
 local Cartoon = require(script.Parent.Parent.Cartoon)
@@ -80,16 +80,9 @@ local function memberRow(parent: Instance, y: number, m: PartyState.Member?)
 		return
 	end
 	local who = Players:GetPlayerByUserId(m.id)
-	local skin = Look.skins[(who and who:GetAttribute("LookSkin")) or 1] or Look.skins[1]
-	local head = Instance.new("Frame")
-	head.Position = UDim2.fromOffset(8, 6)
-	head.Size = UDim2.fromOffset(34, 34)
-	head.BackgroundColor3 = skin
-	head.BorderSizePixel = 0
-	head.Parent = row
-	Cartoon.round(head, 34)
-	Cartoon.outline(head, 2)
-	FaceDraw.build(head, (who and who:GetAttribute("LookFace")) or 1, 2)
+	local head = Cartoon.box(row, UDim2.fromOffset(40, 40), UDim2.fromOffset(5, 3), C.paperDim, 20, 0)
+	local portrait = Fitting.view(head, "Head", -0.13)
+	portrait.show(Look.read(who))
 
 	local name = Cartoon.text(row, m.name, 16, C.ink)
 	name.TextXAlignment = Enum.TextXAlignment.Left
@@ -251,6 +244,12 @@ function PartyPanel.build(parent: Instance, openWardrobe: () -> (), onLeave: () 
 				end
 			)
 			Cartoon.setButton(main, nil, not party.canStart)
+			if party.canStart then
+				-- "시작"만 굵게, 출발할 수 있다는 표시는 같은 버튼 안에 보통 굵기로 붙인다.
+				main.FontFace = Type.body
+				main.RichText = true
+				main.Text = '<b>시작</b><font size="15">(출발 가능)</font>'
+			end
 		else
 			local isReady = mine ~= nil and mine.ready
 			main = Cartoon.button(
@@ -267,23 +266,23 @@ function PartyPanel.build(parent: Instance, openWardrobe: () -> (), onLeave: () 
 		end
 		main.TextSize = 20
 		y += 48
-		local hint = ""
+		-- 출발할 수 있으면 버튼이 이미 알려 주므로 아래 안내 줄은 두지 않는다.
+		local hint: string? = nil
 		if isHost and not party.canStart then
 			hint = if multi and #party.members < 2 then "함께할 팀원 대기" else "모든 팀원이 준비되면 출발"
 		elseif not isHost then
 			hint = if mine and mine.ready then "방장의 출발 대기" else "준비를 눌러 출발 대기"
-		else
-			hint = "출발 가능"
 		end
-		local h = label(body, hint, 13, C.muted, y, 20)
-		h.FontFace = Type.body
-		local totalH = y + 32
+		if hint then
+			label(body, hint, 13, C.muted, y, 20).FontFace = Type.body
+		end
+		local totalH = y + if hint then 32 else 10
 		panel.Size = UDim2.fromOffset(WIDTH, totalH)
 		fitPanel(WIDTH, totalH)
 	end
 
 	PartyState.onChange(redraw)
-	for _, a in { "IsHost", "LookSkin", "LookFace" } do
+	for _, a in { "IsHost", "LookSkin", "LookFace", "LookHair", "LookHairColor" } do
 		Root.me():GetAttributeChangedSignal(a):Connect(redraw)
 	end
 	return panel, redraw
