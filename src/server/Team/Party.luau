@@ -1,6 +1,7 @@
 --!strict
 -- 로비 파티: 싱글/멀티 선택, 방장 설정(난이도, 일수, 인원 2~4), 준비, 시작.
 -- 방장은 파티에 가장 먼저 들어온 사람이다. 방장이 나가면 다음 사람이 이어받는다.
+-- 이 서버에 자리가 없으면(판 진행 중, 솔로 방, 인원 초과) Relocate가 새 서버로 보낸다.
 -- 상태는 ShelterState.Party(JSON)로 복제하고, 클라이언트 요청은 LobbyAction 하나로 받는다.
 local HttpService = game:GetService("HttpService")
 local Players = game:GetService("Players")
@@ -8,6 +9,7 @@ local Ctx = require(script.Parent.Parent.Core.Context)
 local State = require(script.Parent.Parent.Needs.State)
 local Specialty = require(script.Parent.Specialty)
 local Look = require(script.Parent.Look)
+local Relocate = require(script.Parent.Relocate)
 local Balance = Ctx.Balance
 
 local Party = {}
@@ -86,19 +88,26 @@ local function leave(p: Player)
 	publish()
 end
 
-local function join(p: Player, mode: any)
-	if indexOf(p) then
+-- 지금 이 서버에서 고른 방식으로 파티에 들어갈 수 있는가
+local function canSeat(mode: string): boolean
+	if State.get("Phase") ~= "Lobby" then
+		return false
+	end
+	return #order == 0 or (mode == "Multi" and settings.mode == "Multi" and #order < settings.max)
+end
+
+local function join(p: Player, arg: any)
+	if indexOf(p) or Relocate.isMoving(p) then
+		return
+	end
+	local mode = if arg == "Single" then "Single" else "Multi"
+	if not canSeat(mode) then
+		Relocate.send(p, mode)
 		return
 	end
 	if #order == 0 then
-		settings.mode = if mode == "Single" then "Single" else "Multi"
-		settings.max = if settings.mode == "Single" then 1 else MAX_MULTI
-	elseif settings.mode == "Single" then
-		tell(p, "솔로 방은 참가 불가")
-		return
-	elseif #order >= settings.max then
-		tell(p, "인원이 가득 찼음")
-		return
+		settings.mode = mode
+		settings.max = if mode == "Single" then 1 else MAX_MULTI
 	end
 	table.insert(order, p)
 	ready[p] = false
@@ -177,8 +186,10 @@ local ACTIONS: { [string]: (p: Player, a: any) -> () } = {
 
 function Party.start(startRun: (days: number, difficulty: string, members: { Player }) -> ())
 	onStart = startRun
+	Relocate.start(tell)
 	Ctx.Remotes.get("LobbyAction").OnServerEvent:Connect(function(p: Player, kind: any, arg: any)
-		if typeof(kind) ~= "string" or State.get("Phase") ~= "Lobby" then
+		-- 판이 도는 중에도 첫 화면의 참가 요청은 받아서 새 서버로 보낸다.
+		if typeof(kind) ~= "string" or (kind ~= "join" and State.get("Phase") ~= "Lobby") then
 			return
 		end
 		local fn = ACTIONS[kind]
@@ -197,6 +208,17 @@ function Party.start(startRun: (days: number, difficulty: string, members: { Pla
 		end
 	end)
 	publish()
+	-- 새 서버로 옮겨 온 사람은 고른 방식 그대로 파티 화면에서 이어 간다.
+	local function arrive(p: Player)
+		local mode = Relocate.arrivalMode(p)
+		if mode and canSeat(mode) then
+			join(p, mode)
+		end
+	end
+	Players.PlayerAdded:Connect(arrive)
+	for _, p in Players:GetPlayers() do
+		arrive(p)
+	end
 end
 
 return Party

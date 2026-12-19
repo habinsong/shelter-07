@@ -178,6 +178,8 @@ function RunController.finish(ending: string)
 		return
 	end
 	State.set("RunActive", false)
+	-- 결말 화면은 함께한 사람에게만 보낸다. 첫 화면에 있는 사람은 뺀다.
+	local members = PlayerNeeds.participants()
 	DayClock.stop()
 	EventDirector.stop()
 	Vr.ejectAll()
@@ -195,7 +197,9 @@ function RunController.finish(ending: string)
 	Bulkhead.raise("West")
 	Bulkhead.raise("East")
 	ShelterNeeds.clearExtraDrains()
-	endingRemote:FireAllClients(ending, State.get("Day") or 0)
+	for _, p in members do
+		endingRemote:FireClient(p, ending, State.get("Day") or 0)
+	end
 	task.delay(10, RunController.toLobby)
 end
 
